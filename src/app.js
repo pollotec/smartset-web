@@ -1191,10 +1191,11 @@ function renderAll() {
 // browser's small "Allow editing?" prompt instead of the folder picker.
 let remembered = null;
 let watchTimer = null;
-// The Mac app's Chrome app window has no address bar, and Chrome's "Allow
-// editing?" prompt lives there, so the prompt never appears and the request
-// waits forever. There, reopen with the folder picker started in the drive.
-const inAppWindow = new URLSearchParams(location.search).has('mac-app') || matchMedia('(display-mode: standalone)').matches;
+// An app window (the editor installed as an app) has no address bar, and
+// Chrome's "Allow editing?" prompt lives there, so the prompt may never appear
+// and the request waits forever. There, reopen with the folder picker started
+// in the drive instead.
+const inAppWindow = matchMedia('(display-mode: standalone)').matches;
 
 function stopWatchingDrive() {
   clearInterval(watchTimer);
@@ -1277,17 +1278,6 @@ async function openRememberedOrPick() {
 }
 
 function init() {
-  // The Mac app opens the editor in its own Chrome window with ?mac-app: fill
-  // the screen. (A page can't go full screen without a click; browser tabs
-  // ignore resizing, so this only affects that window.)
-  if (new URLSearchParams(location.search).has('mac-app')) {
-    try {
-      window.moveTo(screen.availLeft ?? 0, screen.availTop ?? 0);
-      window.resizeTo(screen.availWidth, screen.availHeight);
-    } catch {
-      /* not allowed: leave the window as it is */
-    }
-  }
   const direct = canWriteDirectly();
   const btnDrive = $('btn-drive');
   if (direct) {

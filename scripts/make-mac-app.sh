@@ -1,6 +1,6 @@
 #!/bin/bash
 # Make "Advantage2 Layout Editor.app": a small Mac app that opens the editor in
-# its own maximized browser window. It opens the website, so it is always the
+# a new, maximized browser window. It opens the website, so it is always the
 # latest version and Chrome can remember the keyboard drive; when the website
 # can't be reached it opens the copy of the editor built into the app.
 #
@@ -70,24 +70,48 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cat > "$app/Contents/MacOS/launch" <<LAUNCH
+cat > "$app/Contents/MacOS/launch" <<'LAUNCH'
 #!/bin/bash
-# Opens the Advantage2 Layout Editor in its own browser window: the website,
-# or the copy built into this app when the website can't be reached.
-url="${ADV2_URL:-https://pollotec.github.io/smartset-web/}"
-if [ "\$url" = local ] || ! curl -fsI --max-time 4 "\$url" >/dev/null 2>&1; then
-  page="\$(cd "\$(dirname "\$0")/../Resources" && pwd)/editor.html"
-  url="file://\$(printf '%s' "\$page" | sed 's/%/%25/g; s/ /%20/g')"
+# Opens the Advantage2 Layout Editor in a new, maximized browser window: the
+# website, or the copy built into this app when the website can't be reached.
+#
+# A regular window rather than an app window (--app): only a regular window
+# has the address bar where Chrome asks to edit the keyboard drive and offers
+# "Allow on every visit", which lets the editor open the drive by itself.
+url="${ADV2_URL:-@ADV2_URL@}"
+if [ "$url" = local ] || ! curl -fsI --max-time 4 "$url" >/dev/null 2>&1; then
+  page="$(cd "$(dirname "$0")/../Resources" && pwd)/editor.html"
+  url="file://$(printf '%s' "$page" | sed 's/%/%25/g; s/ /%20/g')"
 fi
-# Tells the page it is in the Mac app, so it fills the screen.
-url="\$url?mac-app"
 for browser in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium"; do
-  if [ -d "/Applications/\$browser.app" ] || [ -d "\$HOME/Applications/\$browser.app" ]; then
-    exec open -na "\$browser" --args --app="\$url"
+  if [ -d "/Applications/$browser.app" ] || [ -d "$HOME/Applications/$browser.app" ]; then
+    # Make the window and size it to the screen (less the menu bar and Dock).
+    # The first time, macOS asks whether this app may control the browser; if
+    # that is declined, the window still opens, just not maximized.
+    osascript -l JavaScript - "$browser" "$url" >/dev/null 2>&1 <<'JXA' && exit 0
+ObjC.import('AppKit');
+function run([name, url]) {
+  const screen = $.NSScreen.mainScreen;
+  const full = screen.frame;
+  const vis = screen.visibleFrame;
+  const browser = Application(name);
+  browser.activate();
+  const win = browser.Window().make();
+  win.activeTab.url = url;
+  win.bounds = {
+    x: vis.origin.x,
+    y: full.size.height - vis.origin.y - vis.size.height, // AppleScript counts from the top
+    width: vis.size.width,
+    height: vis.size.height,
+  };
+}
+JXA
+    exec open -na "$browser" --args --new-window "$url"
   fi
 done
-exec open "\$url"
+exec open "$url"
 LAUNCH
+sed -i '' "s#@ADV2_URL@#${ADV2_URL:-https://pollotec.github.io/smartset-web/}#" "$app/Contents/MacOS/launch"
 chmod +x "$app/Contents/MacOS/launch"
 
 # Sign locally (ad hoc) so macOS treats the bundle as a whole, then tell Finder.

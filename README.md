@@ -28,8 +28,9 @@ Three ways, all the same app:
   Edge can save straight to the keyboard from it.
 
 **Mac app with an icon:** `scripts/make-mac-app.sh` puts an *Advantage2 Layout Editor* app in
-`/Applications`. It opens the editor maximized in its own window (Chrome, Edge or Brave when
-installed, so it can save straight to the keyboard; otherwise the default browser). It opens the
+`/Applications`. It opens the editor in a new, maximized browser window (Chrome, Edge or Brave
+when installed, so it can save straight to the keyboard; otherwise the default browser). The
+first time, macOS asks whether the app may control the browser: that is only to size the window. It opens the
 website, so it is always up to date; offline it opens a copy built into the app. Pass another
 folder to install elsewhere, set `ADV2_URL` to open another copy of the website, or
 `ADV2_URL=local` to always use the built-in copy.
@@ -43,8 +44,8 @@ folder to install elsewhere, set `ADV2_URL` to open another copy of the website,
    the drive: from then on the editor opens the drive by itself, or waits and opens it as soon
    as you press Progrm + F1. (Browsers never let a page find a drive on its own, so the very
    first time you pick it yourself.)
-   In the Mac app the button opens the folder picker already on the drive instead, since
-   Chrome can't show its permission prompt in an app window: just click **Open**.
+   If the editor is installed as an app, the button opens the folder picker already on the
+   drive instead, since Chrome may not show its permission prompt in an app window.
 3. Click a key to remap it, make it tap-and-hold, or give it macros. Switch between the
    QWERTY / Dvorak files and the top / keypad layers in the toolbar.
    With no key selected, **Presets** set up the function row like a Mac or Windows laptop:

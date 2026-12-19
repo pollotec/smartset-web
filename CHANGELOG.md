@@ -11,15 +11,16 @@ follow [Semantic Versioning](https://semver.org/).
   picker: with one click, or by itself when Chrome is set to "Allow on every visit", including
   waiting for the drive and opening it as soon as the v-Drive is turned on. "Choose a different
   drive…" and "Forget it" links sit under the button.
-- The Mac app opens its window maximized.
+- The Mac app opens a new, maximized browser window.
 
 ### Fixed
 - Clicking Open (or "Choose a different drive…") again while Chrome was still asking for
   permission failed with "File picker already active". The page now says Chrome is asking and
   where to look, and ignores extra clicks until the prompt is answered.
-- In the Mac app, "Open ADVANTAGE2" did nothing: Chrome's permission prompt can't appear in an
-  app window, which has no address bar. There it now opens the folder picker on the drive
-  (one click on Open), straight from the click, so it can't fail with "User activation required".
+- In the Mac app, "Open ADVANTAGE2" did nothing: Chrome's permission prompt never appeared in
+  the app's window, which had no address bar. The Mac app now opens a regular browser window,
+  where the prompt (and "Allow on every visit") works. In an installed-app window the button
+  opens the folder picker on the drive instead, straight from the click.
 
 ### Changed
 - The Mac app opens the website, so it is always the latest version and Chrome can remember the
