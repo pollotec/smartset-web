@@ -11,12 +11,16 @@ export const STRIP_POSITIONS = {
   right: [9, 10, 11, 12, 13, 14, 15, 16, 17],
 };
 
-/** Defaults measured on a real Advantage2 (icon cells, gaps, strip height, print scale). */
+/**
+ * Defaults that fit a real Advantage2: keys 0.48125″ apart. (These are the first
+ * measurements, 0.25″ keys, 3/16″ gaps and a 0.20″ strip, printed at 110%.)
+ */
 export const DEFAULT_STRIP = {
-  iconW: 0.25, // inches per key
-  gap: 0.1875, // between keys (3/16″)
-  height: 0.2, // whole strip
-  scale: 110, // percent; the measurements above print right at 110%
+  iconW: 0.275, // inches per key
+  gap: 0.20625, // between keys
+  height: 0.22, // whole strip
+  scale: 100, // percent: print at the printer's default, actual size
+  invert: false, // true: white icons on a black strip
   page: 'label-4x6',
   copies: 1,
   outline: true,
@@ -49,17 +53,19 @@ function strip(slots, opts, x, y) {
   const gap = opts.gap * k;
   const pad = gap / 2;
   const { w, h } = stripSize(opts, slots.length);
-  const out = [`<rect x="${n(x)}" y="${n(y)}" width="${w}" height="${h}" fill="#fff"${opts.outline ? ' stroke="#9aa3af" stroke-width="0.006"' : ''}/>`];
+  const bg = opts.invert ? '#000' : '#fff';
+  const ink = opts.invert ? '#fff' : '#000';
+  const out = [`<rect x="${n(x)}" y="${n(y)}" width="${w}" height="${h}" fill="${bg}"${opts.outline ? ' stroke="#9aa3af" stroke-width="0.006"' : ''}/>`];
   slots.forEach((s, i) => {
     if (!s) return;
     const cx = x + pad + i * (cell + gap) + cell / 2;
     const cy = y + h / 2;
     if (s.icon && ICONS[s.icon]) {
       const size = Math.min(cell, h) * 0.86;
-      out.push(`<svg x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${n(size)}" height="${n(size)}" viewBox="0 0 24 24" color="#000">${ICONS[s.icon].svg.replace(/var\(--label-bg, #fff\)/g, '#fff')}</svg>`);
+      out.push(`<svg x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${n(size)}" height="${n(size)}" viewBox="0 0 24 24" color="${ink}">${ICONS[s.icon].svg.replace(/var\(--label-bg, #fff\)/g, bg)}</svg>`);
     } else if (s.text) {
       const fs = Math.min(h * 0.55, (cell + gap * 0.8) / Math.max(2.2, s.text.length * 0.56));
-      out.push(`<text x="${n(cx)}" y="${n(cy)}" font-size="${n(fs)}" font-family="Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle" dominant-baseline="central">${esc(s.text)}</text>`);
+      out.push(`<text x="${n(cx)}" y="${n(cy)}" font-size="${n(fs)}" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="${ink}" text-anchor="middle" dominant-baseline="central">${esc(s.text)}</text>`);
     }
   });
   return out.join('');
@@ -95,14 +101,16 @@ export function pageSvg(slots, opts) {
     parts.push(strip(slots.right, opts, x0, y + capH));
     y += capH + R.h + between;
   }
+  let bottom = y - between; // bottom of the last strip
   if (opts.ruler) {
     const ry = y - between + 0.2;
+    bottom = ry + 0.1;
     parts.push(`<path d="M${n(x0)} ${n(ry)}v0.08M${n(x0)} ${n(ry + 0.04)}h1M${n(x0 + 1)} ${n(ry)}v0.08" stroke="#6b7280" stroke-width="0.008" fill="none"/>`);
     parts.push(`<text x="${n(x0 + 1.08)}" y="${n(ry + 0.07)}" font-size="0.08" font-family="Helvetica, Arial, sans-serif" fill="#6b7280">← should measure exactly 1 inch. If not, adjust Scale.</text>`);
   }
   const fits = maxW <= page.w - 0.2 && totalH <= page.h - 0.2;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${page.w}in" height="${page.h}in" viewBox="0 0 ${page.w} ${page.h}">`
     + `<title>Advantage2 function key labels</title><rect width="${page.w}" height="${page.h}" fill="#fff"/>${parts.join('')}</svg>`;
-  // content: where the drawing is, so a preview can trim the empty margins.
-  return { svg, w: page.w, h: page.h, fits, content: { top: n(top), bottom: n(Math.min(page.h, top + totalH)) } };
+  // content: where the drawing is (captions to ruler), so a preview can crop to it.
+  return { svg, w: page.w, h: page.h, fits, content: { top: n(top), bottom: n(Math.min(page.h, bottom)) } };
 }

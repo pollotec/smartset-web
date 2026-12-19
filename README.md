@@ -63,8 +63,10 @@ The **Function key label strip** section prints the same strips to stick on the 
 - **Download SVG** to edit in Inkscape, Illustrator, Affinity, Figma or Canva, or **PNG**
   (203 dpi for thermal label printers, 300 dpi otherwise).
 - Icons follow the layout automatically; any key can be given a different icon, text or nothing.
-- Sizes default to measurements from a real Advantage2: 0.25″ per key, 3/16″ gaps, 0.20″ tall,
-  printed at 110%. A 1-inch ruler on the page checks that the printer didn't rescale it.
+- **Black on white** or **white on black** strips.
+- Sizes default to a real Advantage2 (keys 0.48″ apart: 0.275″ icons, 0.206″ gaps, 0.22″ tall),
+  printed at 100%, the printer's default. A 1-inch ruler on the page checks that the printer
+  didn't rescale it.
 
 The icons (`src/icons.js`) were drawn for this project and are GPL-3.0 like the rest.
 

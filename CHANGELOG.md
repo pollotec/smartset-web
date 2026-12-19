@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- White-on-black label strips, next to the Print button.
+
+### Changed
+- Label strips print at 100% (the printer's default) instead of 110%, at the same size as
+  before: the defaults are now 0.275″ icons, 0.206″ gaps and a 0.22″ strip. Settings saved
+  with the old 110% defaults are converted automatically.
+- The label preview is cropped to the strips, so it takes less than half the space.
+
 ## [1.0.1] - 2026-12-19
 
 ### Fixed

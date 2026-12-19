@@ -1033,7 +1033,12 @@ const STRIP_KEY = 'adv2-label-strip';
 S.strip = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STRIP_KEY) || 'null');
-    return { opts: { ...DEFAULT_STRIP, ...saved?.opts }, overrides: saved?.overrides || {} };
+    const opts = { ...DEFAULT_STRIP, ...saved?.opts };
+    // 1.0.x saved the first measurements with a 110% scale: same printed size as the new 100% defaults.
+    if (opts.scale === 110 && opts.iconW === 0.25 && opts.gap === 0.1875 && opts.height === 0.2) {
+      Object.assign(opts, { iconW: DEFAULT_STRIP.iconW, gap: DEFAULT_STRIP.gap, height: DEFAULT_STRIP.height, scale: 100 });
+    }
+    return { opts, overrides: saved?.overrides || {} };
   } catch {
     return { opts: { ...DEFAULT_STRIP }, overrides: {} };
   }
@@ -1091,9 +1096,9 @@ function renderLabels() {
   const { svg, fits, w: pageW, h: pageH, content } = stripPage();
   const preview = h('div', { class: 'strip-preview' });
   preview.innerHTML = svg;
-  // Show the page with half its empty top and bottom margin: the strips are what matter.
-  const y0 = content.top / 2;
-  const y1 = pageH - (pageH - content.bottom) / 2;
+  // Crop the preview to the strips and ruler: the empty paper around them is just space.
+  const y0 = Math.max(0, content.top - 0.12);
+  const y1 = Math.min(pageH, content.bottom + 0.12);
   const shown = preview.querySelector('svg');
   shown.setAttribute('viewBox', `0 ${y0} ${pageW} ${y1 - y0}`);
   shown.removeAttribute('height');
@@ -1133,6 +1138,8 @@ function renderLabels() {
     preview,
     fits ? '' : h('p', { class: 'warn' }, 'This doesn\'t fit the page. Pick a bigger page, fewer copies or a smaller scale.'),
     h('div', { class: 'row strip-actions' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'Strip colours' },
+        [[false, 'Black on white'], [true, 'White on black']].map(([v, t]) => h('button', { class: !!o.invert === v ? 'on' : '', 'aria-pressed': String(!!o.invert === v), onclick: () => set('invert', v) }, t))),
       h('button', { class: 'primary', onclick: printStrip }, 'Print…'),
       h('button', { onclick: () => saveBlob('advantage2-function-labels.svg', new Blob([svg], { type: 'image/svg+xml' })) }, 'Download SVG'),
       h('button', { onclick: async () => saveBlob('advantage2-function-labels.png', await stripPng(o.page === 'label-4x6' ? 203 : 300)) }, 'Download PNG')),

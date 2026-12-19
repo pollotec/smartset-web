@@ -17,10 +17,25 @@ test('every icon is well-formed and every preset key has a known icon', () => {
   for (const p of PRESETS) for (const k of p.keys) assert.ok(ICONS[k.icon], `${p.id} F${k.pos}: ${k.icon}`);
 });
 
-test('default strip matches the measured layout: 0.25in keys, 3/16in gaps, 0.20in tall, at 110%', () => {
-  const s = stripSize(DEFAULT_STRIP);
-  assert.equal(s.h, 0.22);
-  assert.equal(s.w, +((9 * 0.25 + 8 * 0.1875 + 0.1875) * 1.1).toFixed(4));
+test('defaults print at 100% the same size as the first measurements at 110%', () => {
+  assert.equal(DEFAULT_STRIP.scale, 100);
+  const first = stripSize({ iconW: 0.25, gap: 0.1875, height: 0.2, scale: 110 });
+  const now = stripSize(DEFAULT_STRIP);
+  assert.ok(Math.abs(now.w - first.w) < 0.001 && now.h === first.h, `${JSON.stringify(now)} vs ${JSON.stringify(first)}`);
+  assert.equal(DEFAULT_STRIP.iconW + DEFAULT_STRIP.gap, 0.48125); // key spacing on the keyboard
+});
+
+test('inverted strips are white on black', () => {
+  const slots = { left: STRIP_POSITIONS.left.map((i) => (i === 1 ? { icon: 'copy' } : i === 2 ? { text: 'Esc' } : null)), right: STRIP_POSITIONS.right.map(() => null) };
+  const normal = pageSvg(slots, DEFAULT_STRIP).svg;
+  const inv = pageSvg(slots, { ...DEFAULT_STRIP, invert: true }).svg;
+  assert.match(normal, /color="#000"/);
+  assert.match(inv, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="0.22" fill="#000"/);
+  assert.match(inv, /color="#fff"/);
+  assert.match(inv, /fill="#fff" text-anchor/);
+  // Shapes drawn over others (the copy icon's front page) take the strip colour.
+  assert.match(inv, /fill="#000" d="M8.5/);
+  attrsOk(inv);
 });
 
 test('pageSvg draws both strips at true size and escapes text', () => {
