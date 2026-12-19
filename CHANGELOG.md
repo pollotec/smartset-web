@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Label icons are about 16% larger: they now fill the strip's height (their artwork keeps its
+  own small margin), and a new **Icon size** setting (% of strip height) makes them bigger or smaller.
+
 ## [1.1.1] - 2026-12-19
 
 ### Changed

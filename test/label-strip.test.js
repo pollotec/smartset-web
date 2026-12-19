@@ -50,3 +50,11 @@ test('pageSvg draws both strips at true size and escapes text', () => {
   assert.ok(pageSvg(slots, { ...DEFAULT_STRIP, page: 'letter', copies: 6 }).fits);
   assert.ok(PAGES.a4);
 });
+
+test('icons fill the strip height by default and follow the Icon size setting', () => {
+  const slots = { left: STRIP_POSITIONS.left.map((i) => (i === 1 ? { icon: 'copy' } : null)), right: STRIP_POSITIONS.right.map(() => null) };
+  const iconWidth = (opts) => +pageSvg(slots, opts).svg.match(/<svg x="[\d.]+" y="[\d.]+" width="([\d.]+)"/)[1];
+  assert.equal(iconWidth(DEFAULT_STRIP), DEFAULT_STRIP.height); // 0.22″, up from 0.189″
+  assert.equal(iconWidth({ ...DEFAULT_STRIP, iconSize: 80 }), 0.176);
+  assert.equal(iconWidth({ ...DEFAULT_STRIP, iconSize: 500 }), DEFAULT_STRIP.iconW); // never wider than its key
+});

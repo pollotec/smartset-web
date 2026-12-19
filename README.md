@@ -64,6 +64,7 @@ The **Function key label strip** section prints the same strips to stick on the 
   (203 dpi for thermal label printers, 300 dpi otherwise).
 - Icons follow the layout automatically; any key can be given a different icon, text or nothing.
 - **Black on white** or **white on black** strips.
+- **Icon size** sets the icons' height as a percentage of the strip (100% by default).
 - Sizes default to a real Advantage2 (keys 0.48″ apart: 0.275″ icons, 0.206″ gaps, 0.22″ tall),
   printed at 100%, the printer's default. A 1-inch ruler on the page checks that the printer
   didn't rescale it.

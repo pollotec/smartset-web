@@ -20,6 +20,7 @@ export const DEFAULT_STRIP = {
   gap: 0.20625, // between keys
   height: 0.22, // whole strip
   scale: 100, // percent: print at the printer's default, actual size
+  iconSize: 100, // percent of the strip height (the icons keep their own small margin inside)
   invert: false, // true: white icons on a black strip
   page: 'label-4x6',
   copies: 1,
@@ -61,7 +62,7 @@ function strip(slots, opts, x, y) {
     const cx = x + pad + i * (cell + gap) + cell / 2;
     const cy = y + h / 2;
     if (s.icon && ICONS[s.icon]) {
-      const size = Math.min(cell, h) * 0.86;
+      const size = Math.min(cell, h * (opts.iconSize ?? 100) / 100);
       out.push(`<svg x="${n(cx - size / 2)}" y="${n(cy - size / 2)}" width="${n(size)}" height="${n(size)}" viewBox="0 0 24 24" color="${ink}">${ICONS[s.icon].svg.replace(/var\(--label-bg, #fff\)/g, bg)}</svg>`);
     } else if (s.text) {
       const fs = Math.min(h * 0.55, (cell + gap * 0.8) / Math.max(2.2, s.text.length * 0.56));

@@ -1152,6 +1152,7 @@ function renderLabels() {
         num('iconW', 'Key width', 0.01, 0.1, 1, 'in'),
         num('gap', 'Gap between keys', 0.005, 0, 1, 'in'),
         num('height', 'Strip height', 0.01, 0.1, 1, 'in'),
+        num('iconSize', 'Icon size', 5, 50, 120, '%'),
         num('scale', 'Scale', 1, 50, 200, '%'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o.outline, onchange: (e) => set('outline', e.target.checked) }), 'Cut outline'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: o.ruler, onchange: (e) => set('ruler', e.target.checked) }), '1-inch check ruler')),
