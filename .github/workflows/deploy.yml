@@ -54,6 +54,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: single-file
@@ -61,6 +62,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version="${GITHUB_REF_NAME#v}"
+          node scripts/release-notes.mjs "$version" > notes.md
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          printf '\n---\n\n**Use it:** %s, or download **advantage2-layout-editor.html** below and open it in Chrome, Edge or Safari (no install or internet needed).\n' "$site" >> notes.md
           gh release create "$GITHUB_REF_NAME" advantage2-layout-editor.html \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
-            --notes "Download **advantage2-layout-editor.html** and open it in Chrome, Edge or Safari. No install or internet needed. Or use the hosted version: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+            --repo "$GITHUB_REPOSITORY" --title "Advantage2 Layout Editor $GITHUB_REF_NAME" \
+            --notes-file notes.md --verify-tag

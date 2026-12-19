@@ -988,8 +988,11 @@ function updateWizard(info) {
   };
 
   return h('div', { class: 'fw-wizard' },
-    h('h3', {}, 'Update the firmware'),
+    h('h3', {}, 'Update the firmware ', h('span', { class: 'pill beta' }, 'Beta')),
     h('p', { class: 'muted small' }, 'Following Kinesis\'s instructions. The editor does the file work; two steps happen on the keyboard itself.'),
+    h('p', { class: 'muted small' }, 'Beta: this guide hasn\'t yet been confirmed on a real keyboard. It only copies Kinesis\'s file and follows their steps, but if anything differs from what you see, stop and use ',
+      h('a', { href: 'https://kinesis-ergo.com/support/advantage2/#firmware-updates', target: '_blank', rel: 'noopener' }, 'Kinesis\'s instructions'), ', and please ',
+      h('a', { href: 'https://github.com/pollotec/smartset-web/issues', target: '_blank', rel: 'noopener' }, 'report it'), '.'),
     h('ol', { class: 'fw-steps' },
       step(false, 'Back up your layouts. ',
         'An update keeps them, but a hard reset (only needed if the update goes wrong) resets them. ',

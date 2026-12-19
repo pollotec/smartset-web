@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to the Advantage2 Layout Editor are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-19
+
+First public release: a browser-based replacement for the Kinesis Advantage2 SmartSet app,
+built from Kinesis's GPL-3.0 [SmartSetApps](https://github.com/KinesisCorporation/SmartSetApps)
+source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing to install.
+
+### Editing
+- Remap any key on the top and keypad layers, for both the QWERTY and Dvorak layout files.
+- Tap-and-hold keys, with a delay from 1 to 999 ms (needs firmware 1.0.516 or newer).
+- Macros: up to 3 per key with Shift/Ctrl/Alt/Win co-triggers. Add steps by recording
+  keystrokes, typing text, using shortcut buttons, picking keys from a list, or editing the
+  file text directly. Per-macro playback speed.
+- Keyboard settings from `state.txt`: startup layout, macro and status-report speed, key
+  click and toggle tones, v-Drive auto-open. These are read-only on 2MB firmware, as in the
+  official app.
+- Windows and Mac key names.
+- Lines the editor didn't change are written back byte-for-byte, with line endings kept.
+  Lines it doesn't understand are kept and listed.
+
+### Presets
+- **Mac function keys**: brightness, Emoji, Spotlight, screenshot, Mission Control, media
+  and volume on F1–F12, and Cut/Copy/Paste on Print Screen, Scroll Lock and Pause.
+- **Windows function keys**: Quick Settings, Notifications, Emoji, Search, Snipping Tool,
+  Task View, media and volume, and Cut/Copy/Paste.
+- The preset shown follows the Windows/Mac switch.
+
+### Function key labels
+- An on-screen label strip under each half's function row shows what each key does.
+- A printable label strip generator for 4×6″ labels or Letter/A4 sticker sheets, with SVG
+  and PNG downloads. Every icon can be changed, and there's a 1-inch ruler to check the
+  print scale. Sizes default to measurements from a real Advantage2.
+- 22 original vector icons, GPL-3.0.
+
+### Firmware
+- Firmware check: reads `version.txt`, compares it with the latest Kinesis release
+  (1.0.521), and warns about layout features the installed firmware can't run.
+- Guided update (beta): checks the `.upd` file you choose (unzipped? right 2MB/4MB size?
+  newer than installed?), copies it to `firmware/update.upd` and verifies it, then walks
+  through Kinesis's procedure. It hasn't yet been confirmed on a real keyboard.
+
+### Saving and safety
+- Saves straight to the keyboard's v-Drive in Chrome, Edge and Brave. In Safari and
+  Firefox it opens the files and downloads the edited copies.
+- Backup download, Revert, a browser-side copy of the previous files on each save (last
+  10 kept), and a warning before leaving with unsaved changes.
+- Demo mode, which needs no keyboard.
+
+### Getting it
+- Hosted at https://pollotec.github.io/smartset-web/. It can be installed as an app
+  (Chrome/Edge "Install", Safari "Add to Dock") and works offline.
+- A single HTML file to download and open from disk.
+- `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
+- Adapts to narrow windows and phones, and follows the system light/dark setting.
+
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/pollotec/smartset-web/releases/tag/v1.0.0

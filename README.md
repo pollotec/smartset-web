@@ -68,7 +68,7 @@ The **Function key label strip** section prints the same strips to stick on the 
 
 The icons (`src/icons.js`) were drawn for this project and are GPL-3.0 like the rest.
 
-## Firmware
+## Firmware (beta)
 
 The **Firmware** section reads `version.txt` and compares it with the latest US release
 recorded in `src/firmware.js`. It also flags layout features your firmware doesn't support
@@ -83,6 +83,9 @@ it follows Kinesis's documented procedure:
 
 Kinesis doesn't publish a machine-readable "latest version", so when a new release comes
 out, update `LATEST` in `src/firmware.js`.
+
+The update guide is marked **beta** until someone confirms it on a real keyboard. If you
+use it, please say how it went in an [issue](https://github.com/pollotec/smartset-web/issues).
 
 ## What it edits
 
@@ -118,8 +121,11 @@ to the address to test it.
 
 - **Website:** pushes to `main` deploy to GitHub Pages. One-time setup: in the repository's
   **Settings → Pages**, set **Source** to **GitHub Actions**.
-- **Releases:** bump `version` in `package.json`, then push a tag such as `v0.2.0`. The
-  workflow creates a GitHub release with the single-file app attached.
+- **Releases:** move the `Unreleased` notes in `CHANGELOG.md` under a new version heading,
+  set the same `version` in `package.json`, commit, then push a tag such as `v1.1.0`. The
+  workflow creates a GitHub release with that changelog entry as its notes and the
+  single-file app attached. It refuses to release if the tag, `package.json` and changelog
+  don't agree.
 
 - `src/keys.js`: key names, the 89 physical positions for each layout/layer, and the on-screen geometry (from `GetConfigKeys` and `Get*LayerAdv2` in the Kinesis source).
 - `src/layout-file.js`: layout-file parser and serialiser.
