@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The editor remembers the keyboard drive. After the first pick it opens without the folder
+  picker: with one click, or by itself when Chrome is set to "Allow on every visit", including
+  waiting for the drive and opening it as soon as the v-Drive is turned on. "Choose a different
+  drive…" and "Forget it" links sit under the button.
+
 ## [1.2.0] - 2026-12-19
 
 ### Changed

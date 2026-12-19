@@ -67,19 +67,40 @@ class DriveSource extends Source {
 }
 
 /**
- * Ask the user to pick the v-Drive (or its "active" folder) and read the
- * layout and settings files from it.
+ * Ask the user to pick the v-Drive (or its "active" folder), read the layout
+ * and settings files from it, and remember it so it can reopen without the picker.
+ * @param {FileSystemDirectoryHandle} [startIn] folder the picker opens in
  */
-export async function openDrive() {
-  const root = await window.showDirectoryPicker({ id: 'adv2-vdrive', mode: 'readwrite' });
+export async function openDrive(startIn) {
+  const opts = { id: 'adv2-vdrive', mode: 'readwrite' };
+  if (startIn) opts.startIn = startIn;
+  let root;
+  try {
+    root = await window.showDirectoryPicker(opts);
+  } catch (err) {
+    // A remembered drive that isn't plugged in can't be a starting folder.
+    if (!startIn || err?.name === 'AbortError') throw err;
+    delete opts.startIn;
+    root = await window.showDirectoryPicker(opts);
+  }
+  const src = await readDrive(root);
+  await rememberDrive(root);
+  return src;
+}
+
+/** Read the Advantage2 files from a drive (or its "active" folder). */
+export async function readDrive(root) {
   let active = root;
   if (root.name.toLowerCase() !== 'active') {
     try {
       active = await root.getDirectoryHandle('active');
-    } catch {
-      throw new Error(
-        `“${root.name}” has no “active” folder. Pick the keyboard's drive (usually named ADVANTAGE2 or KINESIS KB) after turning on the v-Drive with Progrm + F1.`,
-      );
+    } catch (err) {
+      if (err?.name === 'NotFoundError' && (await isPresent(root))) {
+        throw new Error(
+          `“${root.name}” has no “active” folder. Pick the keyboard's drive (usually named ADVANTAGE2 or KINESIS KB) after turning on the v-Drive with Progrm + F1.`,
+        );
+      }
+      throw notConnected(root, err);
     }
   }
   const src = new DriveSource(active, root.name, active === root ? null : root);
@@ -92,9 +113,91 @@ export async function openDrive() {
     }
   }
   if (!LAYOUT_FILES.some((n) => src.files.has(n)) && !src.files.has('state.txt')) {
+    if (!(await isPresent(active))) throw notConnected(root);
     throw new Error(`No Advantage2 files found in “${root.name}/active”.`);
   }
   return src;
+}
+
+/** Whether a folder can still be read (a drive that was ejected can't). */
+async function isPresent(dir) {
+  try {
+    for await (const _ of dir.keys()) break;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function notConnected(root, cause) {
+  const err = new Error(`“${root.name}” isn't connected. Turn on the v-Drive with Progrm + F1.`, { cause });
+  err.name = 'NotConnectedError';
+  return err;
+}
+
+// ---------------------------------------------------------------------------
+// Remembering the drive between visits. A browser never lets a page find a
+// drive by itself, but a folder the user picked once can be stored and reopened.
+
+const DB = 'adv2-editor';
+const STORE = 'handles';
+const KEY = 'drive';
+
+function db() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function tx(mode, fn) {
+  const d = await db();
+  try {
+    return await new Promise((resolve, reject) => {
+      const t = d.transaction(STORE, mode);
+      const req = fn(t.objectStore(STORE));
+      t.oncomplete = () => resolve(req?.result);
+      t.onerror = () => reject(t.error);
+    });
+  } finally {
+    d.close();
+  }
+}
+
+/** @param {FileSystemDirectoryHandle} handle */
+export const rememberDrive = (handle) => tx('readwrite', (s) => s.put(handle, KEY)).catch(() => {});
+export const forgetDrive = () => tx('readwrite', (s) => s.delete(KEY)).catch(() => {});
+/** @returns {Promise<FileSystemDirectoryHandle|null>} */
+export const rememberedDrive = () =>
+  typeof indexedDB === 'undefined' ? Promise.resolve(null) : tx('readonly', (s) => s.get(KEY)).then((h) => h || null, () => null);
+
+/**
+ * The browser's permission for a remembered drive: 'granted' means it can be
+ * opened with no prompt at all (Chrome's "Allow on every visit").
+ */
+export async function drivePermission(handle) {
+  try {
+    return await handle.queryPermission({ mode: 'readwrite' });
+  } catch {
+    return 'prompt';
+  }
+}
+
+/**
+ * Open a remembered drive. With `ask` (only from a click) the browser may
+ * show its small "Allow editing?" prompt; it never shows the folder picker.
+ */
+export async function reopenDrive(handle, { ask = false } = {}) {
+  let perm = await drivePermission(handle);
+  if (perm === 'prompt' && ask) perm = await handle.requestPermission({ mode: 'readwrite' });
+  if (perm !== 'granted') {
+    const err = new Error(`Allow this page to edit “${handle.name}” to open it.`);
+    err.name = 'NotAllowedError';
+    throw err;
+  }
+  return readDrive(handle);
 }
 
 /** Read files the user chose with an <input type=file>. */

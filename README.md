@@ -36,6 +36,11 @@ Pass another folder to install elsewhere, or set `ADV2_URL` to open the hosted v
 
 1. Turn on the keyboard's v-Drive: **Progrm + F1**. A drive named `ADVANTAGE2` (or `KINESIS KB`) appears.
 2. Open the editor and click **Open keyboard drive…**, then pick that drive.
+   The editor remembers it, so next time the button reads **Open ADVANTAGE2** and opens the drive
+   without the folder picker. In Chrome, choose **Allow on every visit** when it asks to edit
+   the drive: from then on the editor opens the drive by itself, or waits and opens it as soon
+   as you press Progrm + F1. (Browsers never let a page find a drive on its own, so the very
+   first time you pick it yourself.)
 3. Click a key to remap it, make it tap-and-hold, or give it macros. Switch between the
    QWERTY / Dvorak files and the top / keypad layers in the toolbar.
    With no key selected, **Presets** set up the function row like a Mac or Windows laptop:

@@ -6,7 +6,7 @@ import {
   LayoutDoc, DEFAULT_TAP_HOLD_DELAY, MAX_MACROS_PER_KEY, MAX_MACRO_KEYSTROKES, countKeystrokes, textToSteps,
 } from './layout-file.js';
 import { StateDoc, SETTINGS, parseVersion } from './state-file.js';
-import { canWriteDirectly, openDrive, openFiles, openDemo, download, LAYOUT_FILES } from './drive.js';
+import { canWriteDirectly, openDrive, openFiles, openDemo, download, LAYOUT_FILES, rememberedDrive, forgetDrive, reopenDrive, drivePermission } from './drive.js';
 import { PRESETS, applyPreset } from './presets.js';
 import { ICONS, TOKEN_ICONS, iconSvg } from './icons.js';
 import { STRIP_POSITIONS, DEFAULT_STRIP, PAGES, pageSvg, stripSize } from './label-strip.js';
@@ -111,6 +111,8 @@ async function load(getSource) {
     $('connect-error').textContent = err?.message || String(err);
     return;
   }
+  stopWatchingDrive();
+  $('drive-status').textContent = '';
   S.source = src;
   S.docs = {};
   S.originals = {};
@@ -1182,12 +1184,80 @@ function renderAll() {
 // ---------------------------------------------------------------------------
 // Start
 
+// The drive picked last time. A browser never lets a page find a drive by
+// itself, so the first pick is the user's; after that the editor reopens it:
+// with no prompt at all when Chrome has "Allow on every visit" for the page
+// (and as soon as the v-Drive is turned on), otherwise with one click and the
+// browser's small "Allow editing?" prompt instead of the folder picker.
+let remembered = null;
+let watchTimer = null;
+
+function stopWatchingDrive() {
+  clearInterval(watchTimer);
+  watchTimer = null;
+}
+
+/** Keep trying the remembered drive until it is plugged in and opens. */
+function watchDrive() {
+  if (watchTimer || !remembered) return;
+  const attempt = async () => {
+    if (!remembered || !$('editor').hidden) return stopWatchingDrive();
+    try {
+      const src = await reopenDrive(remembered);
+      if (!$('editor').hidden) return;
+      await load(() => src);
+    } catch (err) {
+      if (err?.name === 'NotConnectedError') {
+        $('drive-status').textContent = `Waiting for “${remembered.name}”: it opens by itself when you turn on the v-Drive with Progrm + F1.`;
+      } else {
+        stopWatchingDrive();
+        $('drive-status').textContent = '';
+      }
+    }
+  };
+  watchTimer = setInterval(attempt, 2000);
+  attempt();
+}
+
+async function refreshRemembered() {
+  remembered = await rememberedDrive();
+  $('btn-drive').textContent = remembered ? `Open ${remembered.name}` : 'Open keyboard drive…';
+  $('drive-remembered').hidden = !remembered;
+  if (remembered && $('editor').hidden && (await drivePermission(remembered)) === 'granted') watchDrive();
+}
+
+async function openRememberedOrPick() {
+  if (remembered) {
+    try {
+      return await reopenDrive(remembered, { ask: true });
+    } catch (err) {
+      if (err?.name === 'NotConnectedError') {
+        // Allowed but not plugged in: open it the moment it appears.
+        if ((await drivePermission(remembered)) === 'granted') setTimeout(watchDrive, 0);
+        throw err;
+      }
+      if (err?.name === 'NotAllowedError') throw err;
+      // Anything else (the stored handle went stale): pick it again.
+    }
+  }
+  return openDrive(remembered || undefined);
+}
+
 function init() {
   const direct = canWriteDirectly();
   const btnDrive = $('btn-drive');
   if (direct) {
-    btnDrive.addEventListener('click', () => load(openDrive));
+    btnDrive.addEventListener('click', () => load(openRememberedOrPick).then(refreshRemembered));
+    $('btn-other-drive').addEventListener('click', () => load(() => openDrive(remembered || undefined)).then(refreshRemembered));
+    $('btn-forget-drive').addEventListener('click', async () => {
+      stopWatchingDrive();
+      await forgetDrive();
+      $('drive-status').textContent = '';
+      $('connect-error').textContent = '';
+      refreshRemembered();
+    });
     $('browser-note').textContent = 'Your browser can save straight to the keyboard.';
+    refreshRemembered();
   } else {
     btnDrive.hidden = true;
     $('lbl-files').classList.add('primary');
