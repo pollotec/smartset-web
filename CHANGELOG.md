@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Label captions and the 1-inch ruler text are larger (about 9 pt) and solid black, so they
+  print cleanly on thermal label printers instead of as grey dots.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

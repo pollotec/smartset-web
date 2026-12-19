@@ -81,7 +81,9 @@ export function pageSvg(slots, opts) {
   const page = PAGES[opts.page] || PAGES['label-4x6'];
   const L = stripSize(opts, slots.left.length);
   const R = stripSize(opts, slots.right.length);
-  const capH = 0.16;
+  // Captions are solid black and at least 9 pt: thermal printers turn grey and tiny text into dots.
+  const capH = 0.2;
+  const ink = '#000';
   const pairH = capH + L.h + 0.2 + capH + R.h;
   const between = 0.35;
   const copies = Math.max(1, Math.min(20, opts.copies | 0));
@@ -91,7 +93,7 @@ export function pageSvg(slots, opts) {
   const x0 = (page.w - maxW) / 2;
   let y = Math.max(0.25, (page.h - totalH) / 2);
   const top = y;
-  const caption = (text, yy) => `<text x="${n(x0)}" y="${n(yy + capH - 0.04)}" font-size="0.09" font-family="Helvetica, Arial, sans-serif" fill="#6b7280">${esc(text)}</text>`;
+  const caption = (text, yy) => `<text x="${n(x0)}" y="${n(yy + capH - 0.05)}" font-size="0.13" font-family="Helvetica, Arial, sans-serif" font-weight="600" fill="${ink}">${esc(text)}</text>`;
   const parts = [];
   for (let c = 0; c < copies; c++) {
     parts.push(caption('Advantage2 · left function keys (Esc–F8)', y));
@@ -104,9 +106,9 @@ export function pageSvg(slots, opts) {
   let bottom = y - between; // bottom of the last strip
   if (opts.ruler) {
     const ry = y - between + 0.2;
-    bottom = ry + 0.1;
-    parts.push(`<path d="M${n(x0)} ${n(ry)}v0.08M${n(x0)} ${n(ry + 0.04)}h1M${n(x0 + 1)} ${n(ry)}v0.08" stroke="#6b7280" stroke-width="0.008" fill="none"/>`);
-    parts.push(`<text x="${n(x0 + 1.08)}" y="${n(ry + 0.07)}" font-size="0.08" font-family="Helvetica, Arial, sans-serif" fill="#6b7280">← should measure exactly 1 inch. If not, adjust Scale.</text>`);
+    bottom = ry + 0.14;
+    parts.push(`<path d="M${n(x0)} ${n(ry)}v0.12M${n(x0)} ${n(ry + 0.06)}h1M${n(x0 + 1)} ${n(ry)}v0.12" stroke="${ink}" stroke-width="0.012" fill="none"/>`);
+    parts.push(`<text x="${n(x0 + 1.08)}" y="${n(ry + 0.1)}" font-size="0.11" font-family="Helvetica, Arial, sans-serif" fill="${ink}">← should measure exactly 1 inch. If not, adjust Scale.</text>`);
   }
   const fits = maxW <= page.w - 0.2 && totalH <= page.h - 0.2;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${page.w}in" height="${page.h}in" viewBox="0 0 ${page.w} ${page.h}">`
