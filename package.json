@@ -5,7 +5,7 @@
   "type": "module",
   "license": "GPL-3.0-only",
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "start": "node serve.mjs 8173",
     "build": "node scripts/build.mjs",
     "start:dist": "node scripts/build.mjs && node serve.mjs 8174 dist/site"
