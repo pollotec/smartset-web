@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
 ### Changed
 - Label icons are about 16% larger: they now fill the strip's height (their artwork keeps its
   own small margin), and a new **Icon size** setting (% of strip height) makes them bigger or smaller.
@@ -89,7 +91,8 @@ source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing
 - `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
 - Adapts to narrow windows and phones, and follows the system light/dark setting.
 
-[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/pollotec/smartset-web/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/pollotec/smartset-web/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/pollotec/smartset-web/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/pollotec/smartset-web/compare/v1.0.0...v1.0.1
