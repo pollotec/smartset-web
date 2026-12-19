@@ -1226,10 +1226,34 @@ async function refreshRemembered() {
   if (remembered && $('editor').hidden && (await drivePermission(remembered)) === 'granted') watchDrive();
 }
 
+// Only one open at a time: Chrome refuses a folder picker while its prompt
+// from the last click is still waiting for an answer.
+let opening = false;
+
+async function openOnce(getSource) {
+  if (opening) {
+    $('drive-status').textContent = 'Still waiting for your answer to Chrome. If you can\'t see its prompt, reload the page (⌘R / Ctrl+R) and try again.';
+    return;
+  }
+  opening = true;
+  try {
+    await load(getSource);
+  } finally {
+    opening = false;
+    await refreshRemembered();
+  }
+}
+
+function askingChrome(asking) {
+  $('drive-status').textContent = asking
+    ? `Chrome is asking whether this page may edit “${remembered?.name}”. Answer its prompt near the top of the window. If you can't see it, reload the page (⌘R / Ctrl+R) and try again.`
+    : '';
+}
+
 async function openRememberedOrPick() {
   if (remembered) {
     try {
-      return await reopenDrive(remembered, { ask: true });
+      return await reopenDrive(remembered, { ask: true, onAsk: askingChrome });
     } catch (err) {
       if (err?.name === 'NotConnectedError') {
         // Allowed but not plugged in: open it the moment it appears.
@@ -1258,8 +1282,8 @@ function init() {
   const direct = canWriteDirectly();
   const btnDrive = $('btn-drive');
   if (direct) {
-    btnDrive.addEventListener('click', () => load(openRememberedOrPick).then(refreshRemembered));
-    $('btn-other-drive').addEventListener('click', () => load(() => openDrive(remembered || undefined)).then(refreshRemembered));
+    btnDrive.addEventListener('click', () => openOnce(openRememberedOrPick));
+    $('btn-other-drive').addEventListener('click', () => openOnce(() => openDrive(remembered || undefined)));
     $('btn-forget-drive').addEventListener('click', async () => {
       stopWatchingDrive();
       await forgetDrive();

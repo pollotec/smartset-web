@@ -78,10 +78,10 @@ export async function openDrive(startIn) {
   try {
     root = await window.showDirectoryPicker(opts);
   } catch (err) {
-    // A remembered drive that isn't plugged in can't be a starting folder.
-    if (!startIn || err?.name === 'AbortError') throw err;
-    delete opts.startIn;
-    root = await window.showDirectoryPicker(opts);
+    if (/already active/i.test(err?.message)) {
+      throw new Error('Chrome is still waiting for an answer to its last prompt for this page. Answer it (it may be at the top of the window or behind it), or reload the page (⌘R / Ctrl+R) and try again.', { cause: err });
+    }
+    throw err;
   }
   const src = await readDrive(root);
   await rememberDrive(root);
@@ -189,9 +189,16 @@ export async function drivePermission(handle) {
  * Open a remembered drive. With `ask` (only from a click) the browser may
  * show its small "Allow editing?" prompt; it never shows the folder picker.
  */
-export async function reopenDrive(handle, { ask = false } = {}) {
+export async function reopenDrive(handle, { ask = false, onAsk } = {}) {
   let perm = await drivePermission(handle);
-  if (perm === 'prompt' && ask) perm = await handle.requestPermission({ mode: 'readwrite' });
+  if (perm === 'prompt' && ask) {
+    onAsk?.(true);
+    try {
+      perm = await handle.requestPermission({ mode: 'readwrite' });
+    } finally {
+      onAsk?.(false);
+    }
+  }
   if (perm !== 'granted') {
     const err = new Error(`Allow this page to edit “${handle.name}” to open it.`);
     err.name = 'NotAllowedError';

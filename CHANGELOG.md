@@ -13,6 +13,11 @@ follow [Semantic Versioning](https://semver.org/).
   drive…" and "Forget it" links sit under the button.
 - The Mac app opens its window maximized.
 
+### Fixed
+- Clicking Open (or "Choose a different drive…") again while Chrome was still asking for
+  permission failed with "File picker already active". The page now says Chrome is asking and
+  where to look, and ignores extra clicks until the prompt is answered.
+
 ### Changed
 - The Mac app opens the website, so it is always the latest version and Chrome can remember the
   keyboard drive. It opens the copy built into the app only when the website can't be reached.
