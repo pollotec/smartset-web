@@ -23,30 +23,27 @@ node "$here/scripts/build.mjs" >/dev/null
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# --- Icon: the app icon on Apple's 1024 grid (824 artwork, transparent margin)
-node --input-type=module -e "
-import { readFileSync, writeFileSync } from 'node:fs';
-const svg = readFileSync('$here/icons/icon.svg', 'utf8');
-const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
-writeFileSync('$work/mac-icon.svg', \`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'>
-<defs><filter id='s' x='-10%' y='-10%' width='120%' height='130%'><feDropShadow dx='0' dy='10' stdDeviation='12' flood-opacity='0.28'/></filter></defs>
-<g transform='translate(100 92) scale(\${824 / 512})' filter='url(#s)'>\${inner}</g></svg>\`);
-"
-iconset="$work/AppIcon.iconset"
-mkdir -p "$iconset"
-qlmanage -t -s 1024 -o "$work" "$work/mac-icon.svg" >/dev/null 2>&1
-src_png="$work/mac-icon.svg.png"
-[ -f "$src_png" ] || { echo "Couldn't render the icon (qlmanage)."; exit 1; }
-for s in 16 32 128 256 512; do
-  sips -z $s $s "$src_png" --out "$iconset/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) "$src_png" --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$iconset" -o "$work/AppIcon.icns"
+# --- Icon. A standard icon file with transparent corners works everywhere.
+# With Xcode installed, also build a layered icon that macOS 26+ draws itself,
+# switching automatically between light, dark and tinted.
+node "$here/scripts/mac-icon.mjs" "$work"
+iconutil -c icns "$work/AppIcon.iconset" -o "$work/AppIcon.icns"
+asset_car=""
+if xcrun --find actool >/dev/null 2>&1; then
+  mkdir -p "$work/car"
+  if xcrun actool "$work/AppIcon.icon" --compile "$work/car" --app-icon AppIcon --platform macosx \
+       --minimum-deployment-target 11.0 --output-partial-info-plist "$work/icon.plist" >/dev/null 2>&1 \
+     && [ -f "$work/car/Assets.car" ]; then
+    asset_car="$work/car/Assets.car"
+    cp "$work/car/AppIcon.icns" "$work/AppIcon.icns" # actool's version of the flat icon matches
+  fi
+fi
 
 # --- Bundle
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$work/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+[ -n "$asset_car" ] && cp "$asset_car" "$app/Contents/Resources/Assets.car"
 cp "$here/dist/advantage2-layout-editor.html" "$app/Contents/Resources/editor.html"
 
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -62,6 +59,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>launch</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSUIElement</key><true/>

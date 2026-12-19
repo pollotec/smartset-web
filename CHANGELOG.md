@@ -6,6 +6,12 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Mac app icon: no more white square around it in a dark Dock or Finder. With Xcode
+  installed, `make-mac-app.sh` now builds a layered icon that macOS 26+ switches
+  automatically between light, dark and tinted; without Xcode, the icon has transparent
+  corners. The icon is drawn by a small built-in renderer instead of Quick Look.
+
 ## [1.0.0] - 2026-12-19
 
 First public release: a browser-based replacement for the Kinesis Advantage2 SmartSet app,
