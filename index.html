@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Advantage2 Layout Editor</title>
+  <meta name="description" content="Edit Kinesis Advantage2 remaps, tap-and-hold keys, macros and settings in your browser. Unofficial, based on the open-source SmartSet app.">
+  <meta name="theme-color" content="#2563eb">
+  <!-- web-only -->
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- /web-only -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Advantage2 Layout Editor</h1>
+      <span class="tag">Unofficial · runs in your browser · nothing is uploaded</span>
+    </div>
+    <div id="toolbar" class="toolbar" hidden></div>
+  </header>
+
+  <main id="app">
+    <section id="connect" class="connect">
+      <h2>Edit your Advantage2 keyboard in the browser</h2>
+      <ol class="steps">
+        <li>Plug in the keyboard and turn on its <b>v-Drive</b>: hold <kbd>Progrm</kbd> and press <kbd>F1</kbd>. A drive named <b>ADVANTAGE2</b> (or <b>KINESIS KB</b>) appears.</li>
+        <li>Open the drive below. Your remaps, macros and settings load from its <code>active</code> folder.</li>
+        <li>Make changes, click <b>Save to keyboard</b>, then turn the v-Drive off with <kbd>Progrm</kbd> + <kbd>F1</kbd>.</li>
+      </ol>
+      <div class="connect-buttons">
+        <button id="btn-drive" class="primary big">Open keyboard drive…</button>
+        <label class="button big" id="lbl-files">Open files…
+          <input id="input-files" type="file" accept=".txt,text/plain" multiple hidden>
+        </label>
+        <button id="btn-demo" class="big">Try the demo</button>
+      </div>
+      <p id="browser-note" class="note"></p>
+      <p id="connect-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="editor" hidden>
+      <div class="board-wrap">
+        <div id="board" class="board" role="group" aria-label="Keyboard"></div>
+        <div class="legend">
+          <span><i class="sw remap"></i>Remapped</span>
+          <span><i class="sw taphold"></i>Tap &amp; hold</span>
+          <span><i class="sw macro"></i>Has macro</span>
+          <span class="hint">Click a key to change it.</span>
+        </div>
+      </div>
+      <aside id="panel" class="panel"></aside>
+      <section class="lower">
+        <details id="labels-box" class="box"><summary>Function key label strip</summary><div id="labels"></div></details>
+        <details id="firmware-box" class="box"><summary id="firmware-summary">Firmware</summary><div id="firmware"></div></details>
+        <details id="settings-box" class="box"><summary>Keyboard settings</summary><div id="settings"></div></details>
+        <details id="problems-box" class="box" hidden><summary>Lines this editor doesn't understand (kept as they are)</summary><div id="problems"></div></details>
+        <details class="box"><summary>File preview</summary><div id="preview"></div></details>
+      </section>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Not made or supported by Kinesis. Based on Kinesis's open-source
+    <a href="https://github.com/KinesisCorporation/SmartSetApps" target="_blank" rel="noopener">SmartSet app</a>
+    (GPL-3.0). Keep a backup of your files.
+    <span class="foot-links">
+      <!-- web-only -->
+      <a href="advantage2-layout-editor.html" download>Download for offline use</a> ·
+      <!-- /web-only -->
+      <a href="" target="_blank" rel="noopener" id="source-link" hidden>Source code</a>
+      <span class="muted" id="build-version"></span>
+    </span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="src/app.js"></script>
+  <!-- web-only -->
+  <script>
+    // Offline support and "Install app". Skipped on this machine's own test server.
+    if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /[?&]sw\b/.test(location.search))) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
+  <!-- /web-only -->
+</body>
+</html>
