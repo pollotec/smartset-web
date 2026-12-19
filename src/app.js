@@ -1191,6 +1191,10 @@ function renderAll() {
 // browser's small "Allow editing?" prompt instead of the folder picker.
 let remembered = null;
 let watchTimer = null;
+// The Mac app's Chrome app window has no address bar, and Chrome's "Allow
+// editing?" prompt lives there, so the prompt never appears and the request
+// waits forever. There, reopen with the folder picker started in the drive.
+const inAppWindow = new URLSearchParams(location.search).has('mac-app') || matchMedia('(display-mode: standalone)').matches;
 
 function stopWatchingDrive() {
   clearInterval(watchTimer);
@@ -1221,7 +1225,7 @@ function watchDrive() {
 
 async function refreshRemembered() {
   remembered = await rememberedDrive();
-  $('btn-drive').textContent = remembered ? `Open ${remembered.name}` : 'Open keyboard drive…';
+  $('btn-drive').textContent = remembered ? `Open ${remembered.name}${inAppWindow ? '…' : ''}` : 'Open keyboard drive…';
   $('drive-remembered').hidden = !remembered;
   if (remembered && $('editor').hidden && (await drivePermission(remembered)) === 'granted') watchDrive();
 }
@@ -1251,6 +1255,11 @@ function askingChrome(asking) {
 }
 
 async function openRememberedOrPick() {
+  if (remembered && inAppWindow) {
+    // Straight to the picker, opened on the drive (one click on Open), with
+    // nothing before it: the picker must come directly from the click.
+    return openDrive(remembered);
+  }
   if (remembered) {
     try {
       return await reopenDrive(remembered, { ask: true, onAsk: askingChrome });
@@ -1283,7 +1292,7 @@ function init() {
   const btnDrive = $('btn-drive');
   if (direct) {
     btnDrive.addEventListener('click', () => openOnce(openRememberedOrPick));
-    $('btn-other-drive').addEventListener('click', () => openOnce(() => openDrive(remembered || undefined)));
+    $('btn-other-drive').addEventListener('click', () => openOnce(() => openDrive()));
     $('btn-forget-drive').addEventListener('click', async () => {
       stopWatchingDrive();
       await forgetDrive();

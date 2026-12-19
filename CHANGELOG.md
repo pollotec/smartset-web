@@ -17,6 +17,9 @@ follow [Semantic Versioning](https://semver.org/).
 - Clicking Open (or "Choose a different drive…") again while Chrome was still asking for
   permission failed with "File picker already active". The page now says Chrome is asking and
   where to look, and ignores extra clicks until the prompt is answered.
+- In the Mac app, "Open ADVANTAGE2" did nothing: Chrome's permission prompt can't appear in an
+  app window, which has no address bar. There it now opens the folder picker on the drive
+  (one click on Open), straight from the click, so it can't fail with "User activation required".
 
 ### Changed
 - The Mac app opens the website, so it is always the latest version and Chrome can remember the

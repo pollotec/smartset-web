@@ -81,6 +81,8 @@ export async function openDrive(startIn) {
     if (/already active/i.test(err?.message)) {
       throw new Error('Chrome is still waiting for an answer to its last prompt for this page. Answer it (it may be at the top of the window or behind it), or reload the page (⌘R / Ctrl+R) and try again.', { cause: err });
     }
+    // No second try: a picker needs the click that asked for it, and Chrome
+    // counts that click as used once the first one has been tried.
     throw err;
   }
   const src = await readDrive(root);
