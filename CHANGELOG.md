@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-19
+
 ### Fixed
 - After a new version went up, the website could show the previous one for up to 10 minutes:
   the offline helper accepted the browser's saved copy. It now always checks with the server.
@@ -114,7 +116,8 @@ source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing
 - `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
 - Adapts to narrow windows and phones, and follows the system light/dark setting.
 
-[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/pollotec/smartset-web/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/pollotec/smartset-web/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/pollotec/smartset-web/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/pollotec/smartset-web/compare/v1.1.0...v1.1.1
