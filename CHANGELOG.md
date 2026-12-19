@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-19
+
 ### Changed
 - Label captions and the 1-inch ruler text are larger (about 9 pt) and solid black, so they
   print cleanly on thermal label printers instead of as grey dots.
@@ -83,7 +85,8 @@ source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing
 - `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
 - Adapts to narrow windows and phones, and follows the system light/dark setting.
 
-[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/pollotec/smartset-web/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/pollotec/smartset-web/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/pollotec/smartset-web/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/pollotec/smartset-web/releases/tag/v1.0.0

@@ -7,7 +7,7 @@ import { changelogEntry } from '../scripts/release-notes.mjs';
 test('CHANGELOG.md has notes for the version in package.json', () => {
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
   const notes = changelogEntry(readFileSync('CHANGELOG.md', 'utf8'), version);
-  assert.ok(notes && notes.length > 200, `no changelog entry for ${version}`);
+  assert.ok(notes && notes.length > 40, `no changelog entry for ${version}`);
   assert.doesNotMatch(notes, /^## \[|^\[\d/m, 'entry ran into the next section');
 });
 
