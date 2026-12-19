@@ -8,7 +8,7 @@
 // enough for this project's plain `import { a, b as c } from './x.js'` and
 // `export function|const|class` style; the build fails loudly on anything else.
 //
-// Usage: node scripts/build.mjs   (GITHUB_REPOSITORY=owner/name adds a source link)
+// Usage: node scripts/build.mjs   (GITHUB_REPOSITORY=owner/name points the GitHub link there)
 
 import { readFile, writeFile, mkdir, rm, cp, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -76,7 +76,8 @@ const versionText = `v${pkg.version}`;
 
 function stamp(html) {
   html = html.replace('<span class="muted" id="build-version"></span>', `<span class="muted" id="build-version">· ${versionText}</span>`);
-  if (repo) html = html.replace('<a href="" target="_blank" rel="noopener" id="source-link" hidden>', `<a href="https://github.com/${repo}" target="_blank" rel="noopener" id="source-link">`);
+  // A fork's CI points the GitHub link at the fork.
+  if (repo) html = html.replace('href="https://github.com/pollotec/smartset-web"', `href="https://github.com/${repo}"`);
   return html;
 }
 
