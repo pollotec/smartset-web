@@ -6,26 +6,24 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
-- The editor remembers the keyboard drive. After the first pick it opens without the folder
-  picker: with one click, or by itself when Chrome is set to "Allow on every visit", including
-  waiting for the drive and opening it as soon as the v-Drive is turned on. "Choose a different
-  drive…" and "Forget it" links sit under the button.
-- The Mac app opens a new, maximized browser window.
+## [1.3.0] - 2026-12-19
 
-### Fixed
-- Clicking Open (or "Choose a different drive…") again while Chrome was still asking for
-  permission failed with "File picker already active". The page now says Chrome is asking and
-  where to look, and ignores extra clicks until the prompt is answered.
-- In the Mac app, "Open ADVANTAGE2" did nothing: Chrome's permission prompt never appeared in
-  the app's window, which had no address bar. The Mac app now opens a regular browser window,
-  where the prompt (and "Allow on every visit") works. In an installed-app window the button
-  opens the folder picker on the drive instead, straight from the click.
+### Added
+- The editor remembers the keyboard drive, so you pick it only once. After that, **Open
+  ADVANTAGE2** reopens it without the folder picker. Choose **Allow on every visit** when
+  Chrome asks, and the editor opens the drive by itself, or waits and opens it as soon as you
+  turn on the v-Drive with Progrm + F1. "Choose a different drive…" and "Forget it" links sit
+  under the button.
+- While Chrome is asking for permission, the page says so and where to look, and ignores extra
+  clicks until you answer.
 
 ### Changed
-- The Mac app opens the website, so it is always the latest version and Chrome can remember the
-  keyboard drive. It opens the copy built into the app only when the website can't be reached.
-  (Before, it always opened the built-in copy, which was only as new as the app.)
+- The Mac app opens the website in a new, maximized Chrome (or Edge or Brave) window, so it is
+  always the latest version and Chrome can remember the drive. It opens the copy built into the
+  app only when the website can't be reached. (Before, it opened the built-in copy, which was
+  only as new as the app, in an app window without an address bar, where Chrome can't ask to
+  edit the drive.) The first time, macOS asks whether the app may control the browser; that is
+  only to size the window.
 
 ## [1.2.0] - 2026-12-19
 
@@ -112,7 +110,8 @@ source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing
 - `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
 - Adapts to narrow windows and phones, and follows the system light/dark setting.
 
-[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/pollotec/smartset-web/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/pollotec/smartset-web/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/pollotec/smartset-web/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/pollotec/smartset-web/compare/v1.0.1...v1.1.0
