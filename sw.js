@@ -1,5 +1,7 @@
 // Offline support. Network first, so an online visit always gets the newest
 // version; the cached copy is used only when the network can't be reached.
+// "no-cache" skips the browser's own copy (GitHub Pages lets it keep pages for
+// 10 minutes) and asks the server, which answers "unchanged" cheaply.
 // The build replaces VERSION and FILES (see scripts/build.mjs).
 const VERSION = 'dev';
 const FILES = [
@@ -26,7 +28,11 @@ const FILES = [
 const CACHE = `adv2-editor-${VERSION}`;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -40,8 +46,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // A page load's own request can't be copied with new options, so refetch it by address.
+  const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' });
   e.respondWith(
-    fetch(req)
+    fresh
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();

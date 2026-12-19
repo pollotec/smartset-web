@@ -6,6 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- After a new version went up, the website could show the previous one for up to 10 minutes:
+  the offline helper accepted the browser's saved copy. It now always checks with the server.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
