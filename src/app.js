@@ -1244,6 +1244,17 @@ async function openRememberedOrPick() {
 }
 
 function init() {
+  // The Mac app opens the editor in its own Chrome window with ?mac-app: fill
+  // the screen. (A page can't go full screen without a click; browser tabs
+  // ignore resizing, so this only affects that window.)
+  if (new URLSearchParams(location.search).has('mac-app')) {
+    try {
+      window.moveTo(screen.availLeft ?? 0, screen.availTop ?? 0);
+      window.resizeTo(screen.availWidth, screen.availHeight);
+    } catch {
+      /* not allowed: leave the window as it is */
+    }
+  }
   const direct = canWriteDirectly();
   const btnDrive = $('btn-drive');
   if (direct) {

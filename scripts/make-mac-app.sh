@@ -1,12 +1,14 @@
 #!/bin/bash
 # Make "Advantage2 Layout Editor.app": a small Mac app that opens the editor in
-# its own browser window. The editor (the single-file build) is inside the app,
-# so it works offline.
+# its own maximized browser window. It opens the website, so it is always the
+# latest version and Chrome can remember the keyboard drive; when the website
+# can't be reached it opens the copy of the editor built into the app.
 #
 #   scripts/make-mac-app.sh                 # installs into /Applications
 #   scripts/make-mac-app.sh ~/Desktop       # or anywhere else
 #   ADV2_URL=https://you.github.io/smartset-web/ scripts/make-mac-app.sh
-#                                           # open the hosted version instead
+#                                           # open another copy of the website
+#   ADV2_URL=local scripts/make-mac-app.sh  # always open the built-in copy
 #
 # It opens in Chrome, Edge or Brave when one is installed (they can save
 # straight to the keyboard), otherwise in the default browser.
@@ -70,12 +72,15 @@ PLIST
 
 cat > "$app/Contents/MacOS/launch" <<LAUNCH
 #!/bin/bash
-# Opens the Advantage2 Layout Editor in its own browser window.
-url="${ADV2_URL:-}"
-if [ -z "\$url" ]; then
+# Opens the Advantage2 Layout Editor in its own browser window: the website,
+# or the copy built into this app when the website can't be reached.
+url="${ADV2_URL:-https://pollotec.github.io/smartset-web/}"
+if [ "\$url" = local ] || ! curl -fsI --max-time 4 "\$url" >/dev/null 2>&1; then
   page="\$(cd "\$(dirname "\$0")/../Resources" && pwd)/editor.html"
   url="file://\$(printf '%s' "\$page" | sed 's/%/%25/g; s/ /%20/g')"
 fi
+# Tells the page it is in the Mac app, so it fills the screen.
+url="\$url?mac-app"
 for browser in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium"; do
   if [ -d "/Applications/\$browser.app" ] || [ -d "\$HOME/Applications/\$browser.app" ]; then
     exec open -na "\$browser" --args --app="\$url"

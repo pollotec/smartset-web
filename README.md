@@ -28,9 +28,11 @@ Three ways, all the same app:
   Edge can save straight to the keyboard from it.
 
 **Mac app with an icon:** `scripts/make-mac-app.sh` puts an *Advantage2 Layout Editor* app in
-`/Applications`. It opens the editor in its own window (Chrome, Edge or Brave when installed,
-so it can save straight to the keyboard; otherwise the default browser) and works offline.
-Pass another folder to install elsewhere, or set `ADV2_URL` to open the hosted version.
+`/Applications`. It opens the editor maximized in its own window (Chrome, Edge or Brave when
+installed, so it can save straight to the keyboard; otherwise the default browser). It opens the
+website, so it is always up to date; offline it opens a copy built into the app. Pass another
+folder to install elsewhere, set `ADV2_URL` to open another copy of the website, or
+`ADV2_URL=local` to always use the built-in copy.
 
 ## Use it
 

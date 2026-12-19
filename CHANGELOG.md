@@ -11,6 +11,12 @@ follow [Semantic Versioning](https://semver.org/).
   picker: with one click, or by itself when Chrome is set to "Allow on every visit", including
   waiting for the drive and opening it as soon as the v-Drive is turned on. "Choose a different
   drive…" and "Forget it" links sit under the button.
+- The Mac app opens its window maximized.
+
+### Changed
+- The Mac app opens the website, so it is always the latest version and Chrome can remember the
+  keyboard drive. It opens the copy built into the app only when the website can't be reached.
+  (Before, it always opened the built-in copy, which was only as new as the app.)
 
 ## [1.2.0] - 2026-12-19
 
