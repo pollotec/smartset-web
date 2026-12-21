@@ -120,18 +120,45 @@ export const KEYS = [
 
 const byToken = new Map(KEYS.map((k) => [k.t.toLowerCase(), k]));
 
-/** Look up a key by token, case-insensitive. Tolerates a leading "kp-". */
+// The firmware also accepts a USB HID usage code in decimal in place of a
+// token (manual section 7.8: [enter]>[88] or [enter]>[088] is keypad Enter).
+// Two or three digits, so [1] stays the 1 key. Codes from the USB HID Usage
+// Tables, Keyboard/Keypad page.
+const HID = { 40: 'enter', 41: 'escape', 42: 'bspace', 43: 'tab', 44: 'space', 45: 'hyphen', 46: '=', 47: 'obrack', 48: 'cbrack',
+  49: '\\', 51: ';', 52: "'", 53: '`', 54: ',', 55: '.', 56: '/', 57: 'caps', 70: 'prtscr', 71: 'scroll', 72: 'pause',
+  73: 'insert', 74: 'home', 75: 'pup', 76: 'delete', 77: 'end', 78: 'pdown', 79: 'right', 80: 'left', 81: 'down', 82: 'up',
+  83: 'numlk', 84: 'kpdiv', 85: 'kpmult', 86: 'kpmin', 87: 'kpplus', 88: 'kpenter', 98: 'kp0', 99: 'kp.', 100: 'intl-\\',
+  101: 'menu', 103: 'kp=', 127: 'mute', 128: 'vol+', 129: 'vol-',
+  224: 'lctrl', 225: 'lshift', 226: 'lalt', 227: 'lwin', 228: 'rctrl', 229: 'rshift', 230: 'ralt', 231: 'rwin' };
+for (let i = 0; i < 26; i++) HID[4 + i] = String.fromCharCode(97 + i);
+for (let i = 1; i <= 9; i++) HID[29 + i] = String(i);
+HID[39] = '0';
+for (let i = 1; i <= 12; i++) HID[57 + i] = `F${i}`;
+for (let i = 13; i <= 24; i++) HID[91 + i] = `F${i}`;
+for (let i = 1; i <= 9; i++) HID[88 + i] = `kp${i}`;
+
+/** The token a USB HID decimal code stands for, e.g. "88" -> "kpenter". */
+export function hidToken(code) {
+  const m = /^\d{2,3}$/.exec(String(code).trim());
+  return m ? HID[Number(m[0])] ?? null : null;
+}
+
+/** Look up a key by token, case-insensitive. Tolerates a leading "kp-" and USB HID codes. */
 export function findKey(token) {
   if (token == null) return undefined;
   const t = String(token).toLowerCase();
-  return byToken.get(t) || (t.startsWith('kp-') ? byToken.get(t.slice(3)) : undefined);
+  const k = byToken.get(t) || (t.startsWith('kp-') ? byToken.get(t.slice(3)) : undefined);
+  if (k) return k;
+  const hid = hidToken(t);
+  return hid ? byToken.get(hid.toLowerCase()) : undefined;
 }
 
 /** Human label for a token, respecting Mac/Windows naming. Unknown tokens show as-is. */
 export function labelFor(token, mac = false) {
   const k = findKey(token);
   if (!k) return token;
-  return (mac && k.m) || k.l;
+  const label = (mac && k.m) || k.l;
+  return hidToken(token) && !byToken.has(String(token).toLowerCase()) ? `${label} (USB ${Number(token)})` : label;
 }
 
 /** Tokens that sit on the keypad layer without a "kp-" prefix (KeyPadException). */
@@ -180,6 +207,14 @@ export const LAYOUTS = {
   qwerty: { top: QWERTY_TOP, kp: withKeypad(QWERTY_TOP) },
   dvorak: { top: DVORAK_TOP, kp: withKeypad(DVORAK_TOP) },
 };
+
+/**
+ * Keys that the thumb key modes change (manual Fig 22): Progrm + F5 (Mac),
+ * F6 (PC) or F7 (Windows) rewrites these in the active layout, erasing any
+ * custom setting on them. Per layer: thumb Ctrl/Alt/Win/Ctrl, plus Scroll
+ * Lock on the top layer and keypad = on the keypad layer.
+ */
+export const THUMB_MODE_POSITIONS = { top: new Set([48, 49, 50, 51, 14]), kp: new Set([48, 49, 50, 51, 26]) };
 
 /** Positions the official app does not let you remap (Keypad, Program). */
 export const LOCKED_POSITIONS = new Set([16, 17]);

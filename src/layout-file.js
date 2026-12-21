@@ -2,6 +2,7 @@
 //
 // Syntax (from the Advantage2 firmware and the official SmartSet app):
 //   [caps]>[lctrl]                      remap: position > action
+//   *[caps]>[lctrl]                     "*" in front turns a line off
 //   [kp-a]>[b]                          same, on the keypad layer
 //   [caps]>[escape][t&h250][lctrl]      tap and hold: tap, delay (ms), hold
 //   {lctrl}{d}>{speed5}{h}{i}           macro: co-triggers + trigger > keystrokes
@@ -38,6 +39,8 @@ export function parseLine(raw, layout) {
   const line = raw.trim();
   const id = nextId++;
   if (!line) return { id, raw, kind: 'other' };
+  // "*" in front of a line turns it off (manual section 7.10, "Commenting Out").
+  if (line.startsWith('*')) return { id, raw, kind: 'other', disabled: true, inner: parseLine(line.replace(/^\*+/, ''), layout), problem: null };
 
   let m = REMAP_RE.exec(line);
   if (m) {
@@ -181,6 +184,22 @@ export class LayoutDoc {
     else this.entries.push(fresh);
     this.changed = true;
     return null;
+  }
+
+  /** Lines turned off with a leading "*". */
+  disabledEntries() {
+    return this.entries.filter((e) => e.disabled);
+  }
+
+  /** Turn a "*" line back on, or turn an entry off by adding "*". */
+  setEnabled(entry, on) {
+    const i = this.entries.indexOf(entry);
+    if (i < 0) return;
+    const text = on ? entry.raw.trim().replace(/^\*+/, '') : `*${formatEntry(entry, this.layout)}`;
+    const fresh = parseLine(text, this.layout);
+    fresh.raw = text;
+    this.entries[i] = fresh;
+    this.changed = true;
   }
 
   deleteEntry(entry) {

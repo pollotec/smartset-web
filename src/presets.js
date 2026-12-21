@@ -66,7 +66,57 @@ export const WINDOWS_FUNCTION_KEYS = {
   ],
 };
 
-export const PRESETS = [MAC_FUNCTION_KEYS, WINDOWS_FUNCTION_KEYS];
+/**
+ * Colemak on a QWERTY-based layout (manual 5.2 suggests building other
+ * layouts by remapping). Keys are moved by position, so the computer stays on
+ * its US QWERTY keyboard setting. Positions are the QWERTY letter keys.
+ */
+const COLEMAK = [
+  [33, 'e', 'f'], [34, 'r', 'p'], [35, 't', 'g'], [36, 'y', 'j'], [37, 'u', 'l'], [38, 'i', 'u'], [39, 'o', 'y'], [40, 'p', ';'],
+  [44, 's', 'r'], [45, 'd', 's'], [46, 'f', 't'], [47, 'g', 'd'], [53, 'j', 'n'], [54, 'k', 'e'], [55, 'l', 'i'], [56, ';', 'o'],
+  [70, 'n', 'k'],
+];
+export const COLEMAK_LAYOUT = {
+  id: 'colemak',
+  platform: 'any',
+  layouts: ['qwerty'],
+  title: 'Colemak letters',
+  description: 'Moves 17 letter keys to the Colemak layout. Keep the computer set to the US (QWERTY) keyboard. Swapping keycaps isn\'t recommended on this keyboard, since each row\'s keycaps are shaped for it.',
+  layer: 'top',
+  keys: COLEMAK.map(([pos, from, to]) => ({ pos, label: `${to.toUpperCase()} (was ${from.toUpperCase()})`, short: to.toUpperCase(), remap: to })),
+};
+
+/**
+ * For sore thumbs (manual 4.3): the thumb keys' jobs on the left-hand keys of
+ * the keypad layer, to type with the fingers while the foot pedal (keypad
+ * shift, its factory setting) or the Keypad key turns that layer on.
+ * Positions: Q W E R T = 31–35, A S D F G = 43–47.
+ */
+export const THUMB_FREE = {
+  id: 'thumb-free',
+  platform: 'any',
+  title: 'Thumb-free typing (keypad layer)',
+  description: 'Puts Space, Enter, Backspace, Delete, Tab and Home/End/Page Up/Page Down under the left fingers on the keypad layer. Hold the foot pedal (or press Keypad) to use them, as Kinesis suggests for sensitive thumbs. Ctrl, Alt and Cmd/Win stay on the thumbs; move them with Remap if you need to.',
+  layer: 'kp',
+  keys: [
+    { pos: 46, label: 'Space', short: 'Space', remap: 'space' },
+    { pos: 45, label: 'Enter', short: 'Enter', remap: 'enter' },
+    { pos: 44, label: 'Backspace', short: 'Bksp', remap: 'bspace' },
+    { pos: 43, label: 'Delete', short: 'Del', remap: 'delete' },
+    { pos: 47, label: 'Tab', short: 'Tab', remap: 'tab' },
+    { pos: 32, label: 'Home', short: 'Home', remap: 'home' },
+    { pos: 33, label: 'End', short: 'End', remap: 'end' },
+    { pos: 34, label: 'Page Up', short: 'PgUp', remap: 'pup' },
+    { pos: 35, label: 'Page Down', short: 'PgDn', remap: 'pdown' },
+  ],
+};
+
+export const PRESETS = [MAC_FUNCTION_KEYS, WINDOWS_FUNCTION_KEYS, COLEMAK_LAYOUT, THUMB_FREE];
+
+/** Presets that make sense for a layout file and the chosen key names. */
+export function presetsFor(layout, platform) {
+  return PRESETS.filter((p) => (p.platform === 'any' || p.platform === platform) && (!p.layouts || p.layouts.includes(layout)));
+}
 
 /**
  * Apply a preset to a LayoutDoc. Replaces each key's remap/tap-and-hold and

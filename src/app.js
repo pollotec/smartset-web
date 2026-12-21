@@ -1,18 +1,39 @@
 import {
   KEYS, findKey, labelFor, LAYOUTS, GEOMETRY, BOARD_SIZE, LOCKED_POSITIONS, NO_MACRO_POSITIONS,
-  positionToken, MODIFIER_TOKENS,
+  positionToken, MODIFIER_TOKENS, THUMB_MODE_POSITIONS,
 } from './keys.js';
 import {
   LayoutDoc, DEFAULT_TAP_HOLD_DELAY, MAX_MACROS_PER_KEY, MAX_MACRO_KEYSTROKES, countKeystrokes, textToSteps,
 } from './layout-file.js';
 import { StateDoc, SETTINGS, parseVersion } from './state-file.js';
-import { canWriteDirectly, openDrive, openFiles, openDemo, download, LAYOUT_FILES, rememberedDrive, forgetDrive, reopenDrive, drivePermission } from './drive.js';
-import { PRESETS, applyPreset } from './presets.js';
+import {
+  canWriteDirectly, openDrive, openFiles, openDemo, download, LAYOUT_FILES, rememberedDrive, forgetDrive, reopenDrive, drivePermission,
+  hotkeyOf, layoutNames, Source,
+} from './drive.js';
+import { PRESETS, applyPreset, presetsFor } from './presets.js';
+import { checkAll } from './checks.js';
+import {
+  SHORTCUTS, TROUBLES, parseStatusReport, normaliseThumbMode, THUMB_MODES, detectOS, OS_NAMES, osAdvice,
+} from './guide.js';
+import { listBackups, addBackup, deleteBackup } from './backups.js';
 import { ICONS, TOKEN_ICONS, iconSvg } from './icons.js';
 import { STRIP_POSITIONS, DEFAULT_STRIP, PAGES, pageSvg, stripSize } from './label-strip.js';
 import {
   checkFirmware, featuresNeedingUpdate, checkFirmwareFile, FIRMWARE_PAGE, LATEST_CHECKED, FEATURE_MIN, compareVersions,
 } from './firmware.js';
+
+// Key combinations in help text ("Progrm + Shift + Esc") are shown in bold.
+const COMBO_RE = /\b(?:Progrm|Keypad)(?: \+ (?:Shift|Esc|Print Scrn|F\d{1,2}|[A-Z0-9](?![\w–])|the hotkey|a key|that key))+/g;
+function rich(text) {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(COMBO_RE)) {
+    out.push(text.slice(last, m.index), h('b', { class: 'combo' }, m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Tiny DOM helper
@@ -38,7 +59,8 @@ const $ = (id) => document.getElementById(id);
 // ---------------------------------------------------------------------------
 // State
 
-const isMacPlatform = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+const OS = detectOS();
+const isMacPlatform = OS === 'mac';
 
 const S = {
   source: null,
@@ -48,6 +70,7 @@ const S = {
   state: null, // StateDoc
   version: null,
   file: 'qwerty.txt',
+  layoutNames: [...LAYOUT_FILES], // qwerty, dvorak, then any hotkey layouts
   layer: 'top',
   sel: null, // selected position index
   tab: 'remap',
@@ -55,7 +78,14 @@ const S = {
   macroDraft: null, // {entry, triggers, speed, steps}
 };
 
-const layoutOf = (name) => (name.startsWith('dvorak') ? 'dvorak' : 'qwerty');
+const layoutOf = (name) => (hotkeyOf(name)?.family || (name.startsWith('dvorak') ? 'dvorak' : 'qwerty'));
+/** "QWERTY", "Dvorak" or "Hotkey Q (QWERTY)" */
+function fileLabel(name) {
+  const hk = hotkeyOf(name);
+  if (!hk) return name === 'dvorak.txt' ? 'Dvorak' : 'QWERTY';
+  return `Hotkey ${hk.key.toUpperCase()} (${hk.family === 'dvorak' ? 'Dvorak' : 'QWERTY'})`;
+}
+const isLayoutFile = (name) => LAYOUT_FILES.includes(name) || !!hotkeyOf(name);
 const doc = () => S.docs[S.file];
 const L = (t) => labelFor(t, S.mac);
 
@@ -117,14 +147,18 @@ async function load(getSource) {
   S.docs = {};
   S.originals = {};
   for (const [name, text] of src.files) S.originals[name] = text;
-  for (const name of LAYOUT_FILES) {
+  S.layoutNames = layoutNames(src.files);
+  for (const name of S.layoutNames) {
     // A missing layout file starts empty; it is only written if you change it.
     S.docs[name] = new LayoutDoc(src.files.get(name) ?? '', layoutOf(name));
   }
   S.state = src.files.has('state.txt') ? new StateDoc(src.files.get('state.txt')) : null;
   S.version = parseVersion(src.files.get('version.txt') || '');
   const startup = S.state?.get('startup_file')?.toLowerCase();
-  S.file = LAYOUT_FILES.includes(startup) ? startup : 'qwerty.txt';
+  S.file = S.layoutNames.find((n) => n.toLowerCase() === startup) || 'qwerty.txt';
+  // Keep a copy of what was on the keyboard, in this browser.
+  if (src.kind === 'drive') addBackup({ ...S.originals }, { reason: 'Opened from the keyboard', source: src.name });
+  S.afterSave = false;
   S.layer = 'top';
   S.sel = null;
   $('connect').hidden = true;
@@ -151,8 +185,9 @@ function renderToolbar() {
   const dirty = anyChanges();
   const src = S.source;
   const saveLabel = src.writable ? 'Save to keyboard' : 'Download changed files';
-  tb.replaceChildren(
+  tb.replaceChildren(...[
     seg([['qwerty.txt', 'QWERTY'], ['dvorak.txt', 'Dvorak']], S.file, (v) => { S.file = v; S.sel = null; renderAll(); }, 'Layout file'),
+    hotkeySelect(),
     seg([['top', 'Top layer'], ['kp', 'Keypad layer']], S.layer, (v) => { S.layer = v; renderAll(); }, 'Layer'),
     seg([[false, 'Windows'], [true, 'Mac']], S.mac, (v) => { S.mac = v; renderAll(); }, 'Key names'),
     h('span', { class: 'spacer' }),
@@ -160,7 +195,20 @@ function renderToolbar() {
     h('button', { onclick: backup, title: 'Download the files as they were when loaded' }, 'Backup'),
     h('button', { onclick: revert, disabled: !dirty }, 'Revert'),
     h('button', { class: 'primary', onclick: save, disabled: !dirty }, dirty ? saveLabel : 'No changes'),
-  );
+  ].filter(Boolean));
+}
+
+/** A menu of hotkey layouts (q_qwerty.txt…), when the keyboard has any. */
+function hotkeySelect() {
+  const hot = S.layoutNames.filter(hotkeyOf);
+  if (!hot.length) return null;
+  return h('select', {
+    class: `hotkey-select${hotkeyOf(S.file) ? ' on' : ''}`,
+    'aria-label': 'Hotkey layout',
+    onchange: (e) => { if (e.target.value) { S.file = e.target.value; S.sel = null; renderAll(); } },
+  },
+  h('option', { value: '', selected: !hotkeyOf(S.file) }, `Hotkey layouts (${hot.length})…`),
+  hot.map((n) => h('option', { value: n, selected: n === S.file }, `${fileLabel(n)}${S.docs[n].changed ? ' •' : ''}`)));
 }
 
 function backup() {
@@ -173,7 +221,7 @@ function backup() {
 
 function revert() {
   if (!confirm('Discard all unsaved changes?')) return;
-  for (const name of LAYOUT_FILES) S.docs[name] = new LayoutDoc(S.originals[name] ?? '', layoutOf(name));
+  for (const name of S.layoutNames) S.docs[name] = new LayoutDoc(S.originals[name] ?? '', layoutOf(name));
   S.state = S.originals['state.txt'] != null ? new StateDoc(S.originals['state.txt']) : null;
   S.macroDraft = null;
   renderAll();
@@ -181,7 +229,7 @@ function revert() {
 
 async function save() {
   const out = [];
-  for (const name of LAYOUT_FILES) if (S.docs[name].changed) out.push([name, S.docs[name].toText()]);
+  for (const name of S.layoutNames) if (S.docs[name].changed) out.push([name, S.docs[name].toText()]);
   if (S.state?.changed) out.push(['state.txt', S.state.toText()]);
   if (!out.length) return;
 
@@ -194,12 +242,8 @@ async function save() {
   }
   // Keep a copy of what was on the drive in this browser, in case it's needed.
   try {
-    const key = `adv2-backup-${Date.now()}`;
-    localStorage.setItem(key, JSON.stringify(Object.fromEntries(out.map(([n]) => [n, S.originals[n] ?? '']))));
-    // Keep the 10 most recent.
-    const old = Object.keys(localStorage).filter((k) => /^adv2-backup-\d+$/.test(k)).sort((a, b) => b.slice(12) - a.slice(12));
-    for (const k of old.slice(10)) localStorage.removeItem(k);
-  } catch { /* storage full or disabled: the Backup button still works */ }
+    addBackup({ ...S.originals }, { reason: 'Before saving', source: src.name });
+  } catch { /* storage disabled: the Backup button still works */ }
   try {
     for (const [n, t] of out) await src.write(n, t);
   } catch (err) {
@@ -207,7 +251,30 @@ async function save() {
     return;
   }
   markSaved(out);
-  toast('Saved. Turn the v-Drive off with Progrm + F1 so the keyboard loads the changes.', 'ok', 10000);
+  S.afterSave = out.map(([n]) => n);
+  renderAfterSave();
+  toast('Saved to the keyboard.', 'ok');
+}
+
+/** What to do after saving: the keyboard reads its files only when told to. */
+function renderAfterSave() {
+  const box = $('after-save');
+  if (!S.afterSave || anyChanges()) { box.hidden = true; return; }
+  const layouts = S.afterSave.filter(isLayoutFile);
+  const reload = layouts.map((n) => {
+    const hk = hotkeyOf(n);
+    return hk ? `Progrm + ${hk.key.toUpperCase()}` : n === 'dvorak.txt' ? 'Progrm + F4' : 'Progrm + F3';
+  });
+  box.hidden = false;
+  box.replaceChildren(
+    h('b', {}, `Saved ${S.afterSave.join(', ')}. The keyboard uses the changes once it rereads its files:`),
+    h('ol', {},
+      h('li', {}, rich(`Eject the ${S.source.name} drive in ${OS === 'mac' ? 'Finder' : OS === 'windows' ? 'File Explorer (right-click, Eject)' : 'your file manager'}, then press Progrm + F1 to turn the v-Drive off.`)),
+      reload.length ? h('li', {}, 'Or, to keep the drive open: ', rich(`press ${[...new Set(reload)].join(' or ')} to reload the layout now.`)) : null,
+      S.afterSave.includes('state.txt') ? h('li', {}, 'Settings changes are read when the v-Drive turns off or the keyboard is plugged in again.') : null),
+    h('div', { class: 'row' },
+      h('button', { class: 'small-btn', onclick: () => { S.tester = true; renderTester(); } }, 'Test the keys'),
+      h('button', { class: 'small-btn', onclick: () => { S.afterSave = false; renderAfterSave(); } }, 'Done')));
 }
 
 function markSaved(out) {
@@ -232,6 +299,9 @@ function renderBoard() {
   const d = doc();
   const layout = layoutOf(S.file);
   const keys = [];
+  const flagged = new Set((S.findings || [])
+    .filter((f) => f.file === S.file && f.pos?.layer === S.layer && f.level !== 'info').map((f) => f.pos.index));
+  $('legend-flag').hidden = !flagged.size;
   for (let i = 0; i < 89; i++) {
     const g = GEOMETRY[i];
     const def = LAYOUTS[layout][S.layer][i];
@@ -255,6 +325,14 @@ function renderBoard() {
       sub = L(def);
     }
     if (st.macros.length) cls.push('macro');
+    if (S.showThumb && THUMB_MODE_POSITIONS[S.layer].has(i)) cls.push('thumbmode');
+    if (flagged.has(i)) cls.push('flag');
+    const shifted = shiftedChar(st);
+    if (shifted) {
+      main = shifted;
+      sub = L(def);
+      if (!cls.includes('remap')) cls.push('remap');
+    }
     const named = presetName(i, st);
     if (named) {
       main = named;
@@ -273,6 +351,7 @@ function renderBoard() {
       g,
       el: h('button', {
         class: cls.join(' '),
+        'data-i': i,
         title,
         'aria-label': title.replace(/\n/g, ', '),
         disabled: locked,
@@ -360,9 +439,9 @@ const platform = () => (S.mac ? 'mac' : 'windows');
 // The Win/Mac switch's own presets first, so its labels win where both match.
 const presetsInOrder = () => [...PRESETS].sort((x, y) => (y.platform === platform()) - (x.platform === platform()));
 
-function presetName(i, st) {
-  for (const p of presetsInOrder()) {
-    if (p.layer !== S.layer) continue;
+function presetName(i, st, only = null) {
+  for (const p of only ? [only] : presetsInOrder()) {
+    if (p.layer !== (only ? only.layer : S.layer)) continue;
     const k = p.keys.find((x) => x.pos === i);
     if (!k) continue;
     if (k.remap && st.binding?.kind === 'remap' && st.binding.action.toLowerCase() === k.remap.toLowerCase()) return k.short || k.label;
@@ -406,9 +485,9 @@ function stripSlot(i) {
 }
 
 function presetCard(p, d) {
-  const fileName = S.file === 'qwerty.txt' ? 'QWERTY' : 'Dvorak';
+  const fileName = fileLabel(S.file);
   const layout = layoutOf(S.file);
-  const applied = S.layer === p.layer && p.keys.every((k) => presetName(k.pos, d.keyState(p.layer, k.pos)) != null);
+  const applied = p.keys.every((k) => presetName(k.pos, d.keyState(p.layer, k.pos), p) != null);
   return h('div', { class: 'preset' },
     h('b', {}, p.title),
     h('p', { class: 'muted small' }, p.description),
@@ -430,6 +509,90 @@ function presetCard(p, d) {
       },
     }, applied ? `Re-apply to ${fileName}` : `Apply to ${fileName}`),
   );
+}
+
+function openBox(e, id) {
+  e?.preventDefault();
+  const b = $(id);
+  b.open = true;
+  b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function deleteHotkeyLayout() {
+  const name = S.file;
+  if (!confirm(`Delete ${name} from the keyboard? Progrm + ${hotkeyOf(name).key.toUpperCase()} will no longer load it. A copy stays in this browser's Backups.`)) return;
+  try {
+    addBackup({ [name]: S.originals[name] ?? S.docs[name].toText() }, { reason: `Before deleting ${name}`, source: S.source.name });
+    await S.source.remove(name);
+  } catch (err) {
+    return toast(`Couldn't delete ${name}: ${err.message}`, 'error', 10000);
+  }
+  delete S.docs[name];
+  delete S.originals[name];
+  S.layoutNames = S.layoutNames.filter((n) => n !== name);
+  S.file = 'qwerty.txt';
+  renderAll();
+  toast(`Deleted ${name}.`, 'ok');
+}
+
+// ---------------------------------------------------------------------------
+// Setting the keyboard up for this computer (manual 5.3, 5.6)
+
+const SETUP_KEY = 'adv2-setup-dismissed';
+
+/** The thumb key mode in state.txt, if loaded. */
+const currentThumbMode = () => normaliseThumbMode(S.state?.get('thumb_mode')) || S.report?.thumbMode || null;
+
+function setupAdvice() {
+  const a = osAdvice(OS);
+  const mode = currentThumbMode();
+  const preset = a.preset && PRESETS.find((p) => p.id === a.preset);
+  const presetDone = preset && S.source && preset.keys.every((k) => presetName(k.pos, doc().keyState(preset.layer, k.pos), preset) != null);
+  return { a, mode, preset, presetDone, modeOk: mode ? mode === a.mode : null, namesOk: S.mac === a.mac };
+}
+
+/** A short card at the top of the panel, until the setup matches this computer or it is dismissed. */
+function setupCard() {
+  if (OS === 'other' || localStorage.getItem(SETUP_KEY) === OS) return null;
+  const { a, mode, preset, presetDone, modeOk, namesOk } = setupAdvice();
+  if (modeOk !== false && namesOk && (!preset || presetDone)) return null;
+  return h('div', { class: 'setup-card' },
+    h('b', {}, `Set up for ${OS_NAMES[OS]}`),
+    modeOk === false ? h('p', {}, rich(`Thumb keys are in ${THUMB_MODES[mode].name} mode. For ${OS_NAMES[OS]}, ${THUMB_MODES[a.mode].name} mode suits better: press ${THUMB_MODES[a.mode].keys} on the keyboard.`)) : null,
+    !namesOk ? h('p', {}, `Show ${a.mac ? 'Mac' : 'Windows'} key names? `, h('button', { class: 'small-btn', onclick: () => { S.mac = a.mac; renderAll(); } }, 'Switch')) : null,
+    preset && !presetDone ? h('p', {}, `The ${preset.title} preset below matches ${OS_NAMES[OS]}.`) : null,
+    h('div', { class: 'row' },
+      h('button', { class: 'link', onclick: (e) => openBox(e, 'setup-box') }, 'More advice'),
+      h('button', { class: 'link', onclick: () => { localStorage.setItem(SETUP_KEY, OS); renderPanel(); } }, 'Hide')));
+}
+
+function renderSetup() {
+  const box = $('setup');
+  const { a, mode, preset, presetDone, modeOk } = setupAdvice();
+  $('setup-summary').textContent = OS === 'other' ? 'Set up for your computer' : `Set up for ${OS_NAMES[OS]}`;
+  if (OS === 'other') {
+    box.replaceChildren(h('p', { class: 'muted' }, 'The editor couldn\'t tell which system this is. Windows thumb keys (the factory setting) suit Windows and ChromeOS, Mac thumb keys suit macOS, and PC thumb keys suit Linux.'));
+    return;
+  }
+  const modeRow = (m) => h('tr', { class: m === a.mode ? 'rec' : '' },
+    h('td', {}, h('b', {}, THUMB_MODES[m].name), m === a.mode ? h('span', { class: 'pill' }, 'Suggested') : null, m === mode ? h('span', { class: 'muted small' }, ' (current)') : null),
+    h('td', {}, rich(THUMB_MODES[m].keys)),
+    h('td', { class: 'small' }, { windows: 'Ctrl, Alt | Win, Ctrl', mac: 'Cmd, Option | Ctrl, Cmd; Scroll Lock = Power', pc: 'Ctrl, Alt | Alt, Ctrl' }[m]));
+  box.replaceChildren(...[
+    h('p', {}, `This looks like ${OS_NAMES[OS]}. Suggested setup, from Kinesis's manual:`),
+    h('h3', {}, 'Thumb keys'),
+    h('table', { class: 'shortcut-table' }, h('tbody', {}, ['windows', 'mac', 'pc'].map(modeRow))),
+    h('p', { class: modeOk === false ? 'warn' : 'muted small' },
+      mode ? modeOk ? h('span', { class: 'ok-text' }, `✓ The keyboard is in ${THUMB_MODES[mode].name} mode.`) : rich(`The keyboard is in ${THUMB_MODES[mode].name} mode. Press ${THUMB_MODES[a.mode].keys} to switch.`)
+        : 'Open the keyboard drive or paste a Status Report to see which mode it is in.'),
+    h('p', { class: 'muted small' }, 'Each layout keeps its own thumb mode. Switching erases custom settings on those 10 keys in the current layout (turn on “Thumb-mode keys” under the keyboard picture to see them). To use different thumb keys on two computers, make a hotkey layout for each.'),
+    h('h3', {}, 'Function keys and names'),
+    h('ul', { class: 'advice' },
+      h('li', {}, `Key names: ${a.mac ? 'Mac (Cmd, Option)' : 'Windows (Win, Alt)'}. `, S.source && S.mac !== a.mac ? h('button', { class: 'small-btn', onclick: () => { S.mac = a.mac; renderAll(); } }, 'Switch') : null),
+      preset ? h('li', {}, `${preset.title}: ${preset.description} `,
+        S.source ? presetDone ? h('span', { class: 'ok-text' }, '✓ Applied') : h('button', { class: 'small-btn', onclick: () => { S.mac = a.mac; S.sel = null; S.layer = 'top'; renderAll(); openBox(null, 'panel'); } }, 'Show preset') : null) : null,
+      ...a.tips.map((t) => h('li', {}, rich(t)))),
+  ].filter(Boolean));
 }
 
 function select(i) {
@@ -514,18 +677,26 @@ function renderPanel() {
     const d = doc();
     const counts = { remap: 0, taphold: 0, macro: 0 };
     for (const e of d.entries) if (counts[e.kind] != null) counts[e.kind]++;
-    p.replaceChildren(
-      h('h2', {}, S.file === 'qwerty.txt' ? 'QWERTY layout' : 'Dvorak layout'),
+    const hk = hotkeyOf(S.file);
+    const fileName = fileLabel(S.file);
+    const findings = (S.findings || []).filter((f) => f.file === S.file);
+    const serious = findings.filter((f) => f.level !== 'info').length;
+    p.replaceChildren(...[
+      h('h2', {}, hk ? `Hotkey layout ${hk.key.toUpperCase()}` : `${fileName} layout`),
+      hk ? h('p', { class: 'muted small' }, rich(`${S.file}: a copy of the ${hk.family === 'dvorak' ? 'Dvorak' : 'QWERTY'} layout with its own changes. Load it on the keyboard with Progrm + ${hk.key.toUpperCase()} (from another ${hk.family === 'dvorak' ? 'Dvorak' : 'QWERTY'} layout).`)) : null,
       h('p', {}, `${counts.remap} remapped key(s), ${counts.taphold} tap-and-hold key(s), ${counts.macro} macro(s).`),
+      serious ? h('p', { class: 'warn' }, `${serious} thing(s) in this layout may not work as expected. `, h('a', { href: '#checks-box', onclick: (e) => openBox(e, 'checks-box') }, 'See Checks')) : null,
       h('p', { class: 'muted' }, 'Click a key on the keyboard to remap it, make it a tap-and-hold key, or give it macros.'),
       h('p', { class: 'muted' }, 'The ', h('b', {}, 'Keypad layer'), ' is what the keys do while the keyboard\'s Keypad key is on.'),
       fwInfo().status === 'update'
         ? h('p', { class: 'warn' }, `Firmware ${installedVersion()} is installed; ${fwInfo().latest.version} is available. `, h('a', { href: '#firmware-box', onclick: openFirmwareBox }, 'Update…'))
         : S.version?.firmware ? h('p', { class: 'muted small' }, `Firmware ${S.version.firmware}`) : '',
+      setupCard(),
       h('h3', {}, 'Presets'),
-      ...PRESETS.filter((x) => x.platform === platform()).map((x) => presetCard(x, d)),
-      h('p', { class: 'small' }, h('a', { href: '#labels-box', onclick: (e) => { e.preventDefault(); const b = $('labels-box'); b.open = true; b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Print a label strip for the function keys…')),
+      ...presetsFor(layoutOf(S.file), platform()).map((x) => presetCard(x, d)),
+      h('p', { class: 'small' }, h('a', { href: '#labels-box', onclick: (e) => openBox(e, 'labels-box') }, 'Print a label strip for the function keys…')),
       h('p', { class: 'muted small' }, S.mac ? 'Using Windows? Switch Key names to Windows above for the Windows preset.' : 'Using a Mac? Switch Key names to Mac above for the Mac preset.'),
+      h('p', { class: 'muted small' }, rich(`New hotkey layouts are made on the keyboard, so it names the file correctly: turn on Power User Mode (Progrm + Shift + Esc), turn the v-Drive off, then press Progrm + F2 and the letter or number to use. ${S.layoutNames.some(hotkeyOf) ? 'Yours are in the Hotkey layouts menu above.' : ''}`)),
       h('div', { class: 'row' },
         h('button', {
           class: 'danger',
@@ -536,8 +707,9 @@ function renderPanel() {
               renderAll();
             }
           },
-        }, `Reset ${S.file === 'qwerty.txt' ? 'QWERTY' : 'Dvorak'} to factory layout`)),
-    );
+        }, hk ? 'Clear this hotkey layout' : `Reset ${fileName} to factory layout`),
+        hk && S.source.writable && S.source.remove ? h('button', { class: 'danger', onclick: deleteHotkeyLayout }, 'Delete this hotkey layout…') : null),
+    ].filter(Boolean));
     return;
   }
 
@@ -570,25 +742,66 @@ function renderPanel() {
   p.replaceChildren(...[
     head,
     st.duplicates ? h('p', { class: 'warn' }, 'This key is assigned more than once in the file. Saving a change here keeps only one.') : null,
+    ...(S.findings || []).filter((f) => f.file === S.file && f.pos?.layer === S.layer && f.pos.index === i && f.level !== 'info')
+      .map((f) => h('p', { class: 'warn' }, f.msg, ' ', f.fix ? h('button', { class: 'small-btn', onclick: () => { f.fix.apply(doc()); renderAll(); } }, f.fix.label) : null)),
+    THUMB_MODE_POSITIONS[S.layer].has(i)
+      ? h('p', { class: 'muted small' }, rich('One of the 10 thumb-mode keys: pressing Progrm + F5, F6 or F7 on the keyboard resets it in this layout. To keep custom thumb keys, use a hotkey layout for each computer.'))
+      : null,
     tabBar,
     body,
   ].filter(Boolean));
 }
 
+// Shifted characters (! @ # …) have no key name of their own, so a remap
+// can't type them (manual 7.8). A one-key macro holding Shift can.
+const SHIFTED = KEYS.filter((k) => k.shift && k.pick !== false);
+const shiftSteps = (t) => ['-lshift', t, '+lshift'];
+const plainMacro = (st) => st.macros.find((m) => !m.triggers.length) || null;
+function shiftedChar(st) {
+  const m = plainMacro(st);
+  if (!m || m.steps.length !== 3 || m.steps[0] !== '-lshift' || m.steps[2] !== '+lshift') return null;
+  return SHIFTED.find((k) => k.t.toLowerCase() === m.steps[1].toLowerCase())?.shift || null;
+}
+
+function shiftedSection(i, st) {
+  if (NO_MACRO_POSITIONS.has(i)) return null;
+  const now = shiftedChar(st);
+  return h('details', { class: 'shifted', open: !!now },
+    h('summary', {}, 'Type a shifted character (! @ # …)'),
+    h('p', { class: 'muted small' }, 'A remap can only type a key\'s unshifted character, so these are saved as a one-key macro that holds Shift.'),
+    h('div', { class: 'chips' }, SHIFTED.map((k) => h('button', {
+      class: `chip${now === k.shift ? ' on' : ''}`,
+      title: `Shift + ${k.l}`,
+      onclick: () => {
+        const old = plainMacro(st);
+        if (old && !shiftedChar(st) && !confirm('This key already plays a macro when pressed on its own. Replace it?')) return;
+        doc().clearBinding(S.layer, i);
+        const err = doc().saveMacro(S.layer, i, { triggers: [], speed: null, steps: shiftSteps(k.t) }, old);
+        if (err) return toast(err, 'error');
+        renderAll();
+      },
+    }, k.shift))));
+}
+
 function remapTab(i, def, st) {
   const b = st.binding;
-  const status = b?.kind === 'remap'
+  const shifted = shiftedChar(st);
+  const status = shifted
+    ? h('p', {}, 'Now types ', h('b', {}, shifted), h('span', { class: 'muted small' }, ' (a one-key macro).'))
+    : b?.kind === 'remap'
     ? h('p', {}, 'Now types ', h('b', {}, L(b.action)), '.')
     : b?.kind === 'taphold'
       ? h('p', {}, 'Currently a tap-and-hold key. Choosing a key below replaces that.')
       : h('p', { class: 'muted' }, 'Not remapped: types ', h('b', {}, L(def)), '.');
   return h('div', { class: 'tabbody' },
     status,
-    b ? h('button', { onclick: () => { doc().clearBinding(S.layer, i); renderAll(); } }, `Reset to ${L(def)}`) : null,
+    b || shifted ? h('button', { onclick: () => { doc().clearBinding(S.layer, i); if (shifted) doc().deleteEntry(plainMacro(st)); renderAll(); } }, `Reset to ${L(def)}`) : null,
+    shiftedSection(i, st),
     h('h3', {}, 'Make this key type:'),
     picker({
       current: b?.kind === 'remap' ? b.action : null,
       onPick: (t) => {
+        if (shifted) doc().deleteEntry(plainMacro(st));
         if (t.toLowerCase() === def.toLowerCase()) doc().clearBinding(S.layer, i);
         else doc().setRemap(S.layer, i, t);
         renderAll();
@@ -853,14 +1066,14 @@ function renderSettings() {
       input = h('select', {
         disabled: locked,
         onchange: (e) => { S.state.set(s.key, e.target.value); renderToolbar(); renderPreview(); },
-      }, s.options.map((o) => h('option', { value: o, selected: (v || '').toLowerCase() === o }, o)));
+      }, (s.key === 'startup_file' ? S.layoutNames : s.options).map((o) => h('option', { value: o, selected: (v || '').toLowerCase() === o.toLowerCase() }, isLayoutFile(o) && hotkeyOf(o) ? `${o} (${fileLabel(o)})` : o)));
     }
     return h('label', { class: 'setting' }, h('span', {}, s.label, s.help ? h('small', {}, s.help) : null), input);
   });
   box.replaceChildren(...[
     locked ? h('p', { class: 'warn' }, 'This keyboard has 2MB firmware. The official app only allows changing these settings on 4MB firmware, so they are read-only here.') : null,
     ...rows,
-    S.state.get('thumb_mode') ? h('p', { class: 'muted small' }, `Thumb key mode: ${S.state.get('thumb_mode')} (set on the keyboard itself).`) : null,
+    currentThumbMode() ? h('p', { class: 'muted small' }, rich(`Thumb key mode: ${THUMB_MODES[currentThumbMode()].name}. It is set on the keyboard: Progrm + F7 Windows, Progrm + F5 Mac, Progrm + F6 PC.`)) : null,
   ].filter(Boolean));
 }
 
@@ -873,7 +1086,7 @@ function renderProblems() {
 
 function renderPreview() {
   const items = [];
-  for (const name of LAYOUT_FILES) {
+  for (const name of S.layoutNames) {
     const d = S.docs[name];
     items.push(h('div', { class: 'pv' }, h('div', { class: 'pv-name' }, `active/${name}`, d.changed ? h('span', { class: 'dot' }, ' (changed)') : null),
       h('pre', {}, d.toText() || '(empty: factory layout)')));
@@ -1170,15 +1383,285 @@ function renderLabels() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Checks: things in the files the keyboard handles badly (see checks.js)
+
+const LEVEL = { error: ['!', 'Problem'], warn: ['▲', 'Warning'], info: ['i', 'Note'] };
+
+function showKey(file, pos) {
+  S.file = file;
+  if (pos) { S.layer = pos.layer; S.sel = pos.index; } else S.sel = null;
+  S.macroDraft = null;
+  renderAll();
+  $('board').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderChecks() {
+  const box = $('checks');
+  const all = S.findings || [];
+  const serious = all.filter((f) => f.level !== 'info').length;
+  $('checks-summary').replaceChildren('Checks', serious ? h('span', { class: 'pill' }, `${serious} to look at`) : all.length ? h('span', { class: 'pill beta' }, `${all.length} note(s)`) : '');
+  if (!all.length) {
+    box.replaceChildren(h('p', { class: 'ok-text' }, `✓ Nothing found that the keyboard would handle badly, in ${S.layoutNames.length} layout file(s).`),
+      h('p', { class: 'muted small' }, 'The editor checks for repeated remaps, delays the keyboard can\'t play, macros on modifier keys, unknown key names and similar, using the rules in Kinesis\'s manual.'));
+    return;
+  }
+  const order = { error: 0, warn: 1, info: 2 };
+  box.replaceChildren(
+    h('p', { class: 'muted small' }, 'Rules from Kinesis\'s manual. Fixes change the editor only; nothing reaches the keyboard until you save.'),
+    h('ul', { class: 'findings' }, [...all].sort((a, b) => order[a.level] - order[b.level]).map((f) => h('li', {},
+      h('span', { class: `lvl ${f.level}`, title: LEVEL[f.level][1], 'aria-label': LEVEL[f.level][1] }, LEVEL[f.level][0]),
+      h('div', { class: 'body' },
+        h('div', {}, h('span', { class: 'muted small' }, `${isLayoutFile(f.file) ? fileLabel(f.file) : f.file} · `), f.msg),
+        h('div', { class: 'acts' },
+          isLayoutFile(f.file) && f.pos ? h('button', { class: 'small-btn', onclick: () => showKey(f.file, f.pos) }, 'Show key') : null,
+          f.fix ? h('button', { class: 'small-btn', onclick: () => { f.fix.apply(S.docs[f.file]); renderAll(); toast('Fixed in the editor. Save to put it on the keyboard.', 'ok'); } }, f.fix.label) : null))))));
+}
+
+// ---------------------------------------------------------------------------
+// Status Report (Progrm + Esc): works without opening the drive
+
+function renderReport() {
+  const box = $('report');
+  const input = h('textarea', {
+    class: 'report-in', spellcheck: false, placeholder: 'Click here, then press Progrm + Esc on the keyboard. The report types itself in.',
+    'aria-label': 'Status Report text',
+    oninput: () => { S.reportText = input.value; S.report = parseStatusReport(input.value); paint(); },
+  }, S.reportText || '');
+  const out = h('div', {});
+  const paint = () => {
+    const r = S.report;
+    if (!r) {
+      out.replaceChildren(S.reportText?.trim() ? h('p', { class: 'warn' }, 'That doesn\'t look like a Status Report. It starts with “Model>” and “Firmware>”. If it came out garbled, see Troubleshooting.') : '');
+      return;
+    }
+    const fw = checkFirmware(r.firmware);
+    const rows = [
+      ['Model', r.model], ['Firmware', r.firmware], ['Active layout', r.layout],
+      ['Thumb keys', r.thumbMode ? THUMB_MODES[r.thumbMode].name : null],
+      ['Macro speed', r.macroSpeed === 0 ? '0 (macros off)' : r.macroSpeed],
+      ['Status report speed', r.statusSpeed], ['Key clicks', r.keyClick == null ? null : r.keyClick ? 'On' : 'Off'],
+      ['Toggle tones', r.toggleTone == null ? null : r.toggleTone ? 'On' : 'Off'],
+      ['Macros / remaps', r.macros != null ? `${r.macros} macros, ${r.remaps ?? '?'} remapped keys (in the active layout)` : null],
+      ['Power User Mode', r.powerUser ? 'On' : 'Off'],
+    ].filter(([, v]) => v != null && v !== '');
+    const advice = [];
+    if (fw.status === 'update') advice.push(h('li', { class: 'warn' }, `Firmware ${fw.latest.version} is available (yours is ${fw.fw.version}). `, S.source ? h('a', { href: '#firmware-box', onclick: openFirmwareBox }, 'Update…') : h('a', { href: FIRMWARE_PAGE, target: '_blank', rel: 'noopener' }, 'Kinesis firmware page')));
+    else if (fw.status === 'current') advice.push(h('li', { class: 'ok-text' }, `✓ Firmware ${fw.fw.version} is the latest release.`));
+    else if (fw.status === 'unknown-region') advice.push(h('li', {}, 'This editor only tracks US firmware; check Kinesis\'s page for your keyboard.'));
+    const a = osAdvice(OS);
+    if (r.thumbMode && OS !== 'other' && r.thumbMode !== a.mode) advice.push(h('li', {}, rich(`Thumb keys are in ${THUMB_MODES[r.thumbMode].name} mode; for ${OS_NAMES[OS]}, ${THUMB_MODES[a.mode].name} mode is suggested (${THUMB_MODES[a.mode].keys}).`)));
+    if (r.macroSpeed === 0) advice.push(h('li', {}, rich('Macros are turned off. Press Progrm + F10, then a number 1–9, to turn them on.')));
+    if (!r.powerUser) advice.push(h('li', {}, rich('Power User Mode is off. To open the v-Drive here, press Progrm + Shift + Esc first, then Progrm + F1.')));
+    if (/2mb/i.test(r.firmware || '')) advice.push(h('li', {}, 'This is an older 2MB keyboard: see “Older 2MB keyboards” in Troubleshooting before editing files.'));
+    const d = r.layout && S.docs[S.layoutNames.find((n) => n.toLowerCase() === r.layout.toLowerCase())];
+    if (d && r.macros != null) {
+      const fileMacros = d.entries.filter((e) => e.kind === 'macro').length;
+      const fileRemaps = d.entries.filter((e) => e.kind === 'remap' || e.kind === 'taphold').length;
+      if (fileMacros !== r.macros || (r.remaps != null && fileRemaps !== r.remaps)) {
+        advice.push(h('li', {}, `The keyboard reports ${r.macros} macros and ${r.remaps} remaps in ${r.layout}; the file open here has ${fileMacros} and ${fileRemaps}. If you saved changes, the keyboard hasn't read them yet: eject the drive and press `, h('b', {}, 'Progrm + F1'), '. (Counts can also differ slightly in how the keyboard tallies thumb-mode keys.)'));
+      } else advice.push(h('li', { class: 'ok-text' }, `✓ The keyboard's counts match ${r.layout} as opened here.`));
+    } else if (r.layout && S.source && !d) advice.push(h('li', {}, `The keyboard is using ${r.layout}, which isn't open here.`));
+    out.replaceChildren(
+      h('table', { class: 'fw-table' }, h('tbody', {}, rows.map(([k, v]) => h('tr', {}, h('th', {}, k), h('td', {}, String(v)))))),
+      advice.length ? h('ul', { class: 'advice' }, advice) : '');
+    renderSetupIfOpen();
+  };
+  box.replaceChildren(
+    h('p', { class: 'muted small' }, 'The Status Report is how the keyboard tells you its settings, and it works without the v-Drive. Click in the box below, press ', h('b', {}, 'Progrm + Esc'), ' and wait for it to finish typing.'),
+    input, out);
+  paint();
+}
+
+const renderSetupIfOpen = () => { if (!S.source) renderSetup(); };
+
+// ---------------------------------------------------------------------------
+// Troubleshooting and shortcuts (from Kinesis's manual)
+
+function renderTrouble() {
+  const action = (id) => {
+    if (id === 'backup') {
+      return h('button', { class: 'small-btn', disabled: !S.source, title: S.source ? null : 'Open the keyboard drive first', onclick: backup }, 'Download a backup of the open files');
+    }
+    if (id === 'slowStatus') {
+      const cur = Number(S.state?.get('status_play_speed') ?? NaN);
+      return h('button', {
+        class: 'small-btn', disabled: !S.state || !(cur > 1), title: S.state ? null : 'Open the keyboard drive first',
+        onclick: () => { S.state.set('status_play_speed', String(cur - 1)); renderAll(); toast(`Status report speed set to ${cur - 1}. Save to put it on the keyboard.`, 'ok'); },
+      }, Number.isFinite(cur) ? `Slow it down (now ${cur})` : 'Slow it down');
+    }
+    return null;
+  };
+  $('trouble').replaceChildren(
+    h('p', { class: 'muted small' }, 'From Kinesis\'s Advantage2 manual. For anything else, ', h('a', { href: 'https://kinesis-ergo.com/support/advantage2/', target: '_blank', rel: 'noopener' }, 'Kinesis support'), ' helps original owners for free.'),
+    ...TROUBLES.map((t) => h('details', { class: 'trouble' },
+      h('summary', {}, t.title),
+      h('ol', {}, t.steps.map((x) => h('li', {}, rich(x)))),
+      t.actions ? h('div', { class: 'row' }, t.actions.map(action)) : null)));
+}
+
+function shortcutRows() {
+  return SHORTCUTS.map((g) => [g.group, g.items.map((it) => [
+    it.keys, it.what, it.risk, it.note,
+  ])]);
+}
+
+function renderShortcuts() {
+  const kbds = (keys) => keys.flatMap((k, i) => [i ? h('span', { class: 'plus' }, /^while/.test(k) ? ' ' : '+') : null, /^while/.test(k) ? h('span', { class: 'muted small' }, k) : h('kbd', {}, k)]);
+  $('shortcuts').replaceChildren(
+    h('p', { class: 'muted small' }, 'Hold the first key(s) and tap the last. Shortcuts marked ', h('span', { class: 'risk erase' }, 'erases'), ' remove settings; ', h('span', { class: 'risk careful' }, 'careful'), ' ones change how the keyboard behaves until you undo them.'),
+    ...shortcutRows().flatMap(([group, items]) => [
+      h('h3', {}, group),
+      h('table', { class: 'shortcut-table' }, h('tbody', {}, items.map(([keys, what, risk, note]) => h('tr', {},
+        h('td', {}, kbds(keys)),
+        h('td', {}, what, risk ? h('span', { class: `risk ${risk}` }, risk === 'erase' ? 'erases' : 'careful') : null, note ? h('div', { class: 'muted small' }, note) : null))))),
+    ]),
+    h('div', { class: 'row' }, h('button', { onclick: printShortcuts }, 'Print…')));
+}
+
+function printShortcuts() {
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const body = shortcutRows().map(([group, items]) => `<h2>${esc(group)}</h2><table>${items.map(([keys, what, risk, note]) =>
+    `<tr><td class="k">${keys.map((k) => (/^while/.test(k) ? `<i>${esc(k)}</i>` : `<kbd>${esc(k)}</kbd>`)).join(' + ').replace(/ \+ <i>/g, ' <i>')}</td><td>${esc(what)}${risk ? ` <b>${risk === 'erase' ? '(erases)' : '(careful)'}</b>` : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</td></tr>`).join('')}</table>`).join('');
+  const frame = h('iframe', { style: { position: 'fixed', width: '0', height: '0', border: '0', right: '0', bottom: '0' } });
+  document.body.append(frame);
+  const d = frame.contentDocument;
+  d.open();
+  d.write(`<!DOCTYPE html><title>Advantage2 shortcuts</title><style>
+    body{font:10.5pt/1.35 system-ui,sans-serif;margin:0.5in;color:#000} h1{font-size:15pt;margin:0 0 4pt} h2{font-size:11pt;margin:12pt 0 3pt;text-transform:uppercase;letter-spacing:.04em}
+    table{border-collapse:collapse;width:100%} td{border-bottom:1px solid #bbb;padding:3pt 6pt 3pt 0;vertical-align:top} td.k{white-space:nowrap;width:1%}
+    kbd{border:1px solid #777;border-bottom-width:2px;border-radius:3px;padding:0 4px;font:9.5pt ui-monospace,Menlo,monospace} small{color:#444} p{color:#444;font-size:9pt}
+    </style><h1>Kinesis Advantage2 shortcuts</h1><p>From Kinesis's Advantage2 manual. Hold the first key(s), tap the last.</p>${body}`);
+  d.close();
+  setTimeout(() => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); }, 250);
+}
+
+// ---------------------------------------------------------------------------
+// Backups kept in this browser (backups.js)
+
+function restoreBackup(b) {
+  const files = Object.entries(b.files).filter(([n]) => isLayoutFile(n) || n === 'state.txt');
+  const when = new Date(b.time).toLocaleString();
+  if (!S.source) {
+    const src = new Source('files', `Backup from ${when}`);
+    for (const [n, t] of Object.entries(b.files)) src.files.set(n, t);
+    load(() => src);
+    toast('Opened the backup. Open the keyboard drive to put it back, or Save to download the files.', 'ok', 8000);
+    return;
+  }
+  const missing = files.filter(([n]) => hotkeyOf(n) && !S.docs[n]).map(([n]) => n);
+  if (!confirm(`Put the files from ${when} into the editor? They show as unsaved changes; nothing reaches the keyboard until you save.${missing.length ? `\n\n${missing.join(', ')} isn't on the keyboard now and will be skipped: hotkey layout files should be made on the keyboard (Progrm + F2), then you can restore into them.` : ''}`)) return;
+  let n = 0;
+  for (const [name, text] of files) {
+    if (missing.includes(name)) continue;
+    const changed = text !== (S.originals[name] ?? '');
+    if (name === 'state.txt') { S.state = new StateDoc(text); S.state.changed = changed; } else { S.docs[name] = new LayoutDoc(text, layoutOf(name)); S.docs[name].changed = changed; }
+    n += changed ? 1 : 0;
+  }
+  renderAll();
+  toast(n ? `Restored ${n} file(s) into the editor. Click Save to put them on the keyboard.` : 'The backup is the same as what is open now.', 'ok', 8000);
+}
+
+function renderBackups() {
+  const list = listBackups();
+  $('backups-summary').replaceChildren('Backups in this browser', list.length ? h('span', { class: 'muted small' }, ` (${list.length})`) : '');
+  $('backups').replaceChildren(
+    h('p', { class: 'muted small' }, 'The editor keeps a copy of the keyboard\'s files in this browser each time it opens the drive and before every save, so a reset or a bad edit can be undone. Only on this computer and browser; nothing is uploaded.'),
+    list.length
+      ? h('ul', { class: 'backup-list' }, list.map((b) => h('li', {},
+        h('div', {}, h('b', {}, new Date(b.time).toLocaleString()), h('div', { class: 'muted small' }, `${b.reason}${b.source ? ` · ${b.source}` : ''} · ${Object.keys(b.files).join(', ')}`)),
+        h('div', { class: 'row' },
+          h('button', { class: 'small-btn', onclick: () => restoreBackup(b) }, S.source ? 'Restore…' : 'Open'),
+          h('button', { class: 'small-btn', onclick: () => { const stamp = new Date(b.time).toISOString().slice(0, 16).replace(/[:T]/g, '-'); for (const [n, t] of Object.entries(b.files)) download(`adv2-backup-${stamp}-${n}`, t); } }, 'Download'),
+          h('button', { class: 'small-btn', onclick: () => { if (confirm('Delete this backup from the browser?')) { deleteBackup(b.key); renderBackups(); } } }, 'Delete')))))
+      : h('p', { class: 'muted' }, 'No backups yet. One is made when you open the keyboard drive.'));
+}
+
+// ---------------------------------------------------------------------------
+// Key tester: press keys on the keyboard and see what the computer receives,
+// lit up on the keyboard picture where the open layout puts that action.
+
+const norm = (t) => String(t || '').toLowerCase().replace(/^kpenter[12]$/, 'kpenter');
+
+/** Positions on a layer whose action (remap, tap/hold, or default) is this token. */
+function positionsSending(token, layer) {
+  const d = doc();
+  const layout = layoutOf(S.file);
+  const out = [];
+  for (let i = 0; i < 89; i++) {
+    if (LOCKED_POSITIONS.has(i)) continue;
+    const b = d.keyState(layer, i).binding;
+    const acts = b?.kind === 'remap' ? [b.action] : b?.kind === 'taphold' ? [b.tap, b.hold] : [LAYOUTS[layout][layer][i]];
+    if (acts.some((a) => norm(a) === token || norm(findKey(a)?.t) === token)) out.push(i);
+  }
+  return out;
+}
+
+function testerKey(e, down) {
+  if (!S.tester || $('editor').hidden) return;
+  if (document.querySelector('.listening') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (!(e.metaKey || e.ctrlKey) || MODIFIER_TOKENS.has(tokenFromEvent(e) || '')) e.preventDefault();
+  const t = norm(tokenFromEvent(e));
+  if (!down) {
+    document.querySelectorAll('#board .key.hit').forEach((el) => el.classList.remove('hit'));
+    return;
+  }
+  if (e.repeat) return;
+  let layer = S.layer;
+  let at = t ? positionsSending(t, layer) : [];
+  if (t && !at.length) {
+    const other = layer === 'top' ? 'kp' : 'top';
+    if (positionsSending(t, other).length) layer = other;
+  }
+  at = t && layer === S.layer ? at : [];
+  for (const i of at) document.querySelector(`#board [data-i="${i}"]`)?.classList.add('hit');
+  const name = t ? L(t) : e.key;
+  const where = !t ? 'This key has no Advantage2 key name.'
+    : at.length ? `On this layout: ${at.map((i) => L(LAYOUTS[layoutOf(S.file)][S.layer][i])).join(', ')}${at.length === 1 ? '' : ' (any of these)'}.`
+      : layer !== S.layer ? `That's on the ${layer === 'kp' ? 'keypad' : 'top'} layer here; switch the Layer above to see it.`
+        : 'No single key in this layout sends this. It may come from a macro, or the keyboard is still using older settings.';
+  S.testerLog = [`${name}`, ...(S.testerLog || [])].slice(0, 12);
+  paintTester(`${name}${e.code && e.code !== name ? ` (${e.code})` : ''}`, where);
+}
+
+function paintTester(last, where) {
+  const box = $('tester');
+  box.replaceChildren(...[
+    h('div', {}, h('span', { class: 'last' }, last || 'Press a key on the keyboard…'), ' ', h('span', { class: 'muted' }, where || '')),
+    S.testerLog?.length > 1 ? h('div', { class: 'muted small' }, `Earlier: ${S.testerLog.slice(1).join(' · ')}`) : null,
+    h('div', { class: 'muted small' }, `Shows what the computer receives, and which key in the open layout (${fileLabel(S.file)}) does that. If a key still does its old job, the keyboard hasn't read your saved files: eject the drive and press Progrm + F1. Media keys don't work while the v-Drive is open, and ${OS === 'mac' ? 'macOS' : 'the system'} keeps some shortcuts for itself.`),
+  ].filter(Boolean));
+}
+
+function renderTester() {
+  $('btn-tester').setAttribute('aria-pressed', String(!!S.tester));
+  $('btn-tester').textContent = S.tester ? '■ Stop testing' : '⌨ Test keys';
+  $('tester').hidden = !S.tester;
+  if (S.tester) { S.testerLog = []; paintTester(); }
+}
+
 function renderAll() {
+  S.findings = S.source ? checkAll(S.docs, S.state, S.version, { mac: S.mac }) : [];
   renderToolbar();
   renderBoard();
   renderPanel();
+  renderChecks();
   renderFirmware();
   renderLabels();
   renderSettings();
   renderProblems();
   renderPreview();
+  renderAfterSave();
+  renderHelp();
+}
+
+/** The help area, which works with or without the keyboard open. */
+function renderHelp() {
+  renderSetup();
+  renderReport(); // keeps what was pasted (S.reportText), and compares it with the files now open
+  renderTrouble();
+  if (!$('shortcuts').childElementCount) renderShortcuts();
+  renderBackups();
 }
 
 // ---------------------------------------------------------------------------
@@ -1299,6 +1782,16 @@ function init() {
       'This browser can\'t write to the keyboard directly, so: open <code>qwerty.txt</code>, <code>dvorak.txt</code> and <code>state.txt</code> from the drive\'s <code>active</code> folder, edit, then copy the downloaded files back. For one-click saving use Chrome, Edge, Brave or Arc.';
   }
   $('input-files').addEventListener('change', (e) => load(() => openFiles(e.target.files)));
+  $('btn-tester').addEventListener('click', () => { S.tester = !S.tester; renderTester(); });
+  $('btn-thumb').addEventListener('click', () => {
+    S.showThumb = !S.showThumb;
+    $('btn-thumb').setAttribute('aria-pressed', String(S.showThumb));
+    renderBoard();
+    if (S.showThumb) toast('Outlined: the keys Progrm + F5, F6 and F7 rewrite in this layout (thumb Ctrl, Alt, Win/Cmd, Ctrl, plus Scroll Lock or keypad =).', 'info', 7000);
+  });
+  window.addEventListener('keydown', (e) => testerKey(e, true), true);
+  window.addEventListener('keyup', (e) => testerKey(e, false), true);
+  renderHelp();
   $('btn-demo').addEventListener('click', () => load(() => openDemo()));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && S.sel != null && !document.querySelector('.listening')) {

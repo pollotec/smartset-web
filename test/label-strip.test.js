@@ -14,7 +14,8 @@ const attrsOk = (svg) => {
 
 test('every icon is well-formed and every preset key has a known icon', () => {
   for (const id of Object.keys(ICONS)) attrsOk(iconSvg(id));
-  for (const p of PRESETS) for (const k of p.keys) assert.ok(ICONS[k.icon], `${p.id} F${k.pos}: ${k.icon}`);
+  // Function-key presets label the strip; layout presets (Colemak…) don't touch the function keys.
+  for (const p of PRESETS.filter((x) => x.platform !== 'any')) for (const k of p.keys) assert.ok(ICONS[k.icon], `${p.id} F${k.pos}: ${k.icon}`);
 });
 
 test('defaults print at 100% the same size as the first measurements at 110%', () => {

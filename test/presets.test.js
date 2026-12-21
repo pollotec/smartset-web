@@ -94,7 +94,7 @@ test('switching presets replaces the other platform\'s keys', () => {
 
 test('every preset uses known key tokens', () => {
   for (const p of PRESETS) {
-    assert.ok(['mac', 'windows'].includes(p.platform));
+    assert.ok(['mac', 'windows', 'any'].includes(p.platform));
     for (const k of p.keys) {
       for (const t of k.remap ? [k.remap] : k.macro) assert.ok(findKey(t.replace(/^[-+]/, '')), `${p.id}: ${t}`);
     }

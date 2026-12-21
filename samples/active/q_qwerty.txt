@@ -1,0 +1,3 @@
+[caps]>[escape]
+[F12]>[mute]
+{rwin}{g}>{g}{o}

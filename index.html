@@ -48,22 +48,38 @@
 
     <section id="editor" hidden>
       <div class="board-wrap">
+        <div id="after-save" class="after-save" role="status" hidden></div>
         <div id="board" class="board" role="group" aria-label="Keyboard"></div>
         <div class="legend">
           <span><i class="sw remap"></i>Remapped</span>
           <span><i class="sw taphold"></i>Tap &amp; hold</span>
           <span><i class="sw macro"></i>Has macro</span>
+          <span id="legend-flag" hidden><i class="sw flag"></i>See Checks</span>
           <span class="hint">Click a key to change it.</span>
+          <span class="legend-tools">
+            <button id="btn-thumb" type="button" class="small-btn" aria-pressed="false" title="Show the 10 keys that Progrm + F5, F6 and F7 rewrite">Thumb-mode keys</button>
+            <button id="btn-tester" type="button" class="small-btn" aria-pressed="false" title="Press keys on the keyboard to see what the computer receives">⌨ Test keys</button>
+          </span>
         </div>
+        <div id="tester" class="tester" role="status" aria-live="polite" hidden></div>
       </div>
       <aside id="panel" class="panel"></aside>
       <section class="lower">
         <details id="labels-box" class="box"><summary>Function key label strip</summary><div id="labels"></div></details>
+        <details id="checks-box" class="box"><summary id="checks-summary">Checks</summary><div id="checks"></div></details>
         <details id="firmware-box" class="box"><summary id="firmware-summary">Firmware</summary><div id="firmware"></div></details>
         <details id="settings-box" class="box"><summary>Keyboard settings</summary><div id="settings"></div></details>
         <details id="problems-box" class="box" hidden><summary>Lines this editor doesn't understand (kept as they are)</summary><div id="problems"></div></details>
         <details class="box"><summary>File preview</summary><div id="preview"></div></details>
       </section>
+    </section>
+
+    <section id="help-area" class="help-area" aria-label="Help">
+      <details id="setup-box" class="box"><summary id="setup-summary">Set up for this computer</summary><div id="setup"></div></details>
+      <details id="report-box" class="box"><summary>Read a Status Report (Progrm + Esc)</summary><div id="report"></div></details>
+      <details id="trouble-box" class="box"><summary>Troubleshooting</summary><div id="trouble"></div></details>
+      <details id="shortcuts-box" class="box"><summary>Keyboard shortcuts (Progrm + …)</summary><div id="shortcuts"></div></details>
+      <details id="backups-box" class="box"><summary id="backups-summary">Backups in this browser</summary><div id="backups"></div></details>
     </section>
   </main>
 

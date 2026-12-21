@@ -6,6 +6,33 @@ follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
+### Added
+Features from Kinesis's Advantage2 User's Manual:
+- **Hotkey layouts**: `q_qwerty.txt`, `5_dvorak.txt` and the like are read from the drive and
+  edited alongside QWERTY and Dvorak (menu in the toolbar), and can be deleted.
+- **Checks**: finds repeated remaps, delays the keyboard can't play, macros on modifier keys,
+  Windows-key-only macros (with Kinesis's fix), capitals in remaps, macros overriding remaps,
+  unknown key names, macros turned off and 2MB drives. Keys with problems are outlined.
+- Lines turned off with `*` are recognised and can be turned back on.
+- **Test keys**: shows what each key sends and lights up the key that does it.
+- **Thumb-mode keys**: outlines the 10 keys Progrm + F5/F6/F7 rewrite, with a note on those keys.
+- **Set up for this computer**: detects macOS, Windows, Linux or ChromeOS and suggests a thumb
+  key mode, key names and preset.
+- **Read a Status Report**: paste or type Progrm + Esc into the editor to see the keyboard's
+  settings and a firmware check, without the v-Drive.
+- **Troubleshooting** and a printable **Keyboard shortcuts** sheet.
+- **Backups in this browser**: copies made on opening and before saving can be listed,
+  downloaded and restored.
+- Presets: **Colemak** letters and **thumb-free typing** on the keypad layer.
+- Remaps can type shifted characters (`!`, `@`…) as a one-key macro.
+- USB HID codes in files (`[enter]>[88]`) show as key names.
+- After saving, the editor shows how to make the keyboard read the changes.
+
+### Fixed
+- On phones the toolbar took up most of the screen.
+
 ## [1.3.1] - 2026-12-19
 
 ### Fixed
@@ -116,7 +143,8 @@ source. It runs on Apple Silicon and Intel Macs, Windows and Linux, with nothing
 - `scripts/make-mac-app.sh` makes a Mac app with an icon for `/Applications`.
 - Adapts to narrow windows and phones, and follows the system light/dark setting.
 
-[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/pollotec/smartset-web/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/pollotec/smartset-web/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/pollotec/smartset-web/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/pollotec/smartset-web/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/pollotec/smartset-web/compare/v1.1.1...v1.2.0

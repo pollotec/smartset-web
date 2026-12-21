@@ -47,19 +47,51 @@ folder to install elsewhere, set `ADV2_URL` to open another copy of the website,
    If the editor is installed as an app, the button opens the folder picker already on the
    drive instead, since Chrome may not show its permission prompt in an app window.
 3. Click a key to remap it, make it tap-and-hold, or give it macros. Switch between the
-   QWERTY / Dvorak files and the top / keypad layers in the toolbar.
-   With no key selected, **Presets** set up the function row like a Mac or Windows laptop:
-   media keys, volume, search, emoji, screenshots, and Cut/Copy/Paste on Print Screen,
-   Scroll Lock and Pause. The preset shown follows the Windows / Mac switch.
-4. Click **Save to keyboard**, then turn the v-Drive off with **Progrm + F1**.
+   QWERTY / Dvorak files, any **hotkey layouts** (`q_qwerty.txt`… loaded with Progrm + Q),
+   and the top / keypad layers in the toolbar. A remap can also type a shifted character
+   such as `!`, saved as a one-key macro that holds Shift.
+   With no key selected, **Presets** set up the function row like a Mac or Windows laptop
+   (media keys, volume, search, emoji, screenshots, and Cut/Copy/Paste on Print Screen,
+   Scroll Lock and Pause; the one shown follows the Windows / Mac switch), the **Colemak**
+   letters, or **thumb-free typing** (Space, Enter, Backspace… on the keypad layer, for the
+   foot pedal).
+4. Click **Save to keyboard**. The editor then shows how to make the keyboard use the changes:
+   eject the drive and press **Progrm + F1**, or reload the layout with Progrm + F3/F4/hotkey.
 
 | Browser | How saving works |
 |---|---|
 | Chrome, Edge, Brave, Arc, Opera | Saves directly to the drive (File System Access API). |
 | Safari, Firefox | Open the `.txt` files from the drive's `active` folder, edit, then copy the downloaded files back. |
 
-**Backup** downloads the files as they were when loaded. Before each direct save, the
-previous contents are also kept in the browser's local storage.
+**Backup** downloads the files as they were when loaded. The editor also keeps copies in the
+browser each time it opens the drive and before each save; **Backups in this browser** lists
+them to download or restore (the newest 15).
+
+## Help from Kinesis's manual
+
+These follow the [Advantage2 User's Manual](https://kinesis-ergo.com/wp-content/uploads/Adv2-Users-Manual-US_6-22-21.pdf)
+(June 2021, firmware 1.0.521). The help sections work before a keyboard is opened.
+
+- **Checks** reviews the open files for what the manual warns about: a key set more than once
+  (the last line wins), delays other than 125/500 ms, macros on modifier keys (they vanish
+  when unplugged), Windows-key-only macros that open the Start menu (one-click fix:
+  `{d500}{escape}`), capitals in remaps, macro-versus-remap clashes, unknown key names,
+  macros turned off, and old 2MB drives. Keys with problems are outlined on the keyboard.
+  Lines turned off with `*` are listed with a button to turn them back on.
+- **Test keys** (under the keyboard picture) shows what the computer receives for each key
+  pressed and lights up the key in the open layout that does it, to confirm the keyboard has
+  loaded your changes.
+- **Thumb-mode keys** outlines the 10 keys that Progrm + F5/F6/F7 rewrite.
+- **Set up for this computer** detects macOS, Windows, Linux or ChromeOS and suggests the
+  thumb key mode (Mac, Windows or PC), key names and function-key preset, comparing them with
+  the keyboard's current mode.
+- **Read a Status Report**: press Progrm + Esc into the box. The editor reads the model,
+  firmware, layout, thumb mode and counts, checks the firmware, and compares the counts with
+  the files open, without needing the v-Drive.
+- **Troubleshooting**: rescue and hard resets, changes not taking effect, ejecting, the drive
+  not appearing, garbled reports, macros, interfering software, 2MB keyboards.
+- **Keyboard shortcuts**: every Progrm shortcut, with the ones that erase settings marked, and
+  a printable sheet.
 
 ## Function key labels
 
@@ -104,7 +136,7 @@ use it, please say how it went in an [issue](https://github.com/pollotec/smartse
 
 | File (in `active/`) | Contents |
 |---|---|
-| `qwerty.txt`, `dvorak.txt` | `[caps]>[lctrl]` remaps, `[caps]>[escape][t&h250][lctrl]` tap-and-hold, `{lctrl}{d}>{speed5}{h}{i}` macros. `kp-` marks keypad-layer keys. |
+| `qwerty.txt`, `dvorak.txt`, hotkey layouts (`q_qwerty.txt`, `5_dvorak.txt`…) | `[caps]>[lctrl]` remaps, `[caps]>[escape][t&h250][lctrl]` tap-and-hold, `{lctrl}{d}>{speed5}{h}{i}` macros. `kp-` marks keypad-layer keys; `*` in front turns a line off; USB codes like `[88]` are shown by name. Hotkey layouts are made on the keyboard (Progrm + F2); the editor edits and can delete them. |
 | `state.txt` | Startup layout, macro speed, status-report speed, key-click and toggle tones, v-Drive auto-open. Read-only on 2MB firmware, as in the official app. |
 | `version.txt` | Read only, to show the firmware version. |
 

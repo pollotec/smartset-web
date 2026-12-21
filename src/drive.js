@@ -8,6 +8,30 @@
 export const LAYOUT_FILES = ['qwerty.txt', 'dvorak.txt'];
 const KNOWN = [...LAYOUT_FILES, 'state.txt', 'version.txt'];
 
+// Hotkey layouts (manual section 7.6): extra layouts the keyboard creates with
+// Progrm + F2 and loads with Progrm + the key in their name, e.g. q_qwerty.txt
+// (Progrm + Q, QWERTY family) or 5_dvorak.txt (Progrm + 5, Dvorak family).
+const HOTKEY_RE = /^([a-z0-9])_(qwerty|dvorak)\.txt$/i;
+
+/** {key, family} for a hotkey layout file name, else null. */
+export function hotkeyOf(name) {
+  const m = HOTKEY_RE.exec(name);
+  return m ? { key: m[1].toLowerCase(), family: m[2].toLowerCase() } : null;
+}
+
+/** Whether a file in "active" is something the editor reads. */
+export const isKnownFile = (name) => KNOWN.includes(name) || !!hotkeyOf(name);
+const isLayoutName = (name) => LAYOUT_FILES.includes(name) || !!hotkeyOf(name);
+
+/** The layout files in a source: qwerty, dvorak, then hotkey layouts in key order. */
+export function layoutNames(files) {
+  const hot = [...files.keys()].filter(hotkeyOf).sort((a, b) => {
+    const x = hotkeyOf(a); const y = hotkeyOf(b);
+    return x.family.localeCompare(y.family) || x.key.localeCompare(y.key);
+  });
+  return [...LAYOUT_FILES, ...hot];
+}
+
 export const canWriteDirectly = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
 /** A source of files: the real drive, a folder picked in a read-only browser, or the demo. */
@@ -56,6 +80,12 @@ class DriveSource extends Source {
       throw new Error('The file on the drive does not match the one you chose. Try again.');
     }
     return back.length;
+  }
+  /** Delete a hotkey layout file (the manual says to delete these by hand). */
+  async remove(name) {
+    if (!hotkeyOf(name)) throw new Error('Only hotkey layout files can be deleted here.');
+    await this.dir.removeEntry(name);
+    this.files.delete(name);
   }
   async write(name, text) {
     const handle = await this.dir.getFileHandle(name, { create: true });
@@ -106,7 +136,14 @@ export async function readDrive(root) {
     }
   }
   const src = new DriveSource(active, root.name, active === root ? null : root);
-  for (const name of KNOWN) {
+  const names = [...KNOWN];
+  try {
+    for await (const [name, handle] of active.entries()) {
+      // Kept with the drive's own spelling, so saving writes the same file.
+      if (handle.kind === 'file' && hotkeyOf(name)) names.push(name);
+    }
+  } catch { /* listing failed: the fixed names below still load */ }
+  for (const name of names) {
     try {
       const f = await (await active.getFileHandle(name)).getFile();
       src.files.set(name, await f.text());
@@ -114,7 +151,7 @@ export async function readDrive(root) {
       /* missing file is fine */
     }
   }
-  if (!LAYOUT_FILES.some((n) => src.files.has(n)) && !src.files.has('state.txt')) {
+  if (![...src.files.keys()].some(isLayoutName) && !src.files.has('state.txt')) {
     if (!(await isPresent(active))) throw notConnected(root);
     throw new Error(`No Advantage2 files found in “${root.name}/active”.`);
   }
@@ -214,11 +251,14 @@ export async function openFiles(fileList) {
   const src = new Source('files', 'Opened files');
   for (const f of fileList) {
     const name = f.name.toLowerCase();
-    if (KNOWN.includes(name)) src.files.set(name, await f.text());
+    if (isKnownFile(name)) src.files.set(name, await f.text());
   }
-  if (!src.files.size) throw new Error('Choose qwerty.txt, dvorak.txt and/or state.txt from the “active” folder on the keyboard.');
+  if (!src.files.size) throw new Error('Choose qwerty.txt, dvorak.txt, state.txt and any hotkey layouts (like q_qwerty.txt) from the “active” folder on the keyboard.');
   return src;
 }
+
+// The demo includes one hotkey layout, to show how they look.
+const DEMO_HOTKEY_LAYOUTS = ['q_qwerty.txt'];
 
 /** Load the bundled sample files. */
 export async function openDemo(base = './samples/active/') {
@@ -230,7 +270,7 @@ export async function openDemo(base = './samples/active/') {
     for (const [name, text] of Object.entries(embedded)) src.files.set(name, text);
     return src;
   }
-  for (const name of KNOWN) {
+  for (const name of [...KNOWN, ...DEMO_HOTKEY_LAYOUTS]) {
     const r = await fetch(base + name);
     if (r.ok) src.files.set(name, await r.text());
   }

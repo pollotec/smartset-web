@@ -169,7 +169,7 @@ main { flex: 1; padding: 18px; }
   .top { position: static; padding: 8px 10px; gap: 8px; flex-direction: column; align-items: stretch; }
   .brand h1 { font-size: 15px; }
   .tag { display: none; }
-  .toolbar { gap: 6px; }
+  .toolbar { gap: 6px; flex: none; }
   .toolbar .spacer { display: none; }
   .seg button { padding: 5px 8px; }
   /* Keep Save reachable while scrolling */
@@ -389,3 +389,51 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); tex
 .gh-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .gh-link svg { flex: none; }
 .pill.beta { background: var(--hold); }
+
+/* Help area (also shown before a keyboard is opened) */
+.help-area { max-width: 1400px; margin: 18px auto 0; display: flex; flex-direction: column; gap: 10px; }
+#connect:not([hidden]) ~ .help-area { max-width: 720px; }
+.help-area h3 { font-size: 13px; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.trouble { margin: 8px 0; border-top: 1px solid var(--line); padding-top: 6px; }
+.trouble summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.trouble ol { padding-left: 22px; margin: 6px 0; }
+.trouble li { margin: 4px 0; }
+.shortcut-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.shortcut-table td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.shortcut-table td:first-child { white-space: nowrap; width: 14em; }
+@media (max-width: 640px) { .shortcut-table td:first-child { width: auto; white-space: normal; } }
+.shortcut-table kbd, .help-area kbd, .panel kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--key-edge); border-bottom-width: 2px; border-radius: 4px; background: var(--key); font-size: 12px; }
+.shortcut-table .plus { color: var(--muted); padding: 0 2px; }
+.risk { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.risk.erase { background: var(--danger); color: var(--on-accent); }
+.risk.careful { background: color-mix(in srgb, var(--macro) 20%, transparent); color: var(--macro); }
+.report-in { width: 100%; min-height: 9em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.advice { padding-left: 20px; }
+.advice li { margin: 5px 0; }
+.ok-text { color: var(--ok); }
+
+/* Checks */
+.findings { list-style: none; padding: 0; margin: 8px 0; }
+.findings li { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.findings .lvl { flex: none; width: 1.4em; text-align: center; font-weight: 700; }
+.findings .lvl.error { color: var(--danger); }
+.findings .lvl.warn { color: var(--macro); }
+.findings .lvl.info { color: var(--accent); }
+.findings .body { flex: 1; }
+.findings .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.sw.flag { background: transparent; border: 2px dashed var(--danger); }
+.key.flag { box-shadow: inset 0 0 0 2px var(--danger); }
+.key.thumbmode { box-shadow: inset 0 0 0 2px var(--hold); }
+.key.hit { background: var(--ok); color: var(--on-accent); border-color: var(--ok); transition: none; }
+.key.hit .sub { color: inherit; }
+.small-btn { padding: 3px 9px; font-size: 12px; }
+.small-btn[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.legend-tools { display: inline-flex; gap: 6px; }
+.tester { margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--accent); border-radius: 8px; font-size: 13px; }
+.tester .last { font-size: 16px; font-weight: 600; }
+.after-save { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ok) 14%, transparent); border: 1px solid var(--ok); }
+.after-save ol { margin: 4px 0 0; padding-left: 20px; }
+.setup-card { border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.setup-card p { margin: 4px 0; }
+.backup-list { list-style: none; padding: 0; }
+.backup-list li { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid var(--line); }
